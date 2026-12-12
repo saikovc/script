@@ -1,82 +1,93 @@
 --[[
-	AcrylicUI  v1.0.0
-	A sleek, gray, glass-style UI library for Roblox. Works with mouse and touch.
-
-	SETUP
-		Put this file in a ModuleScript (for example ReplicatedStorage.AcrylicUI)
-		and require it from a LocalScript.
-
-	QUICK START
-		local AcrylicUI = require(game.ReplicatedStorage.AcrylicUI)
-
-		local window = AcrylicUI:CreateWindow({
-			Title = "My Game",
-			SubTitle = "Settings",
-			ToggleKey = Enum.KeyCode.RightShift,
-		})
-
-		local main = window:AddTab("Main")
-
-		main:AddSection("Player")
-		main:AddButton({
-			Name = "Reset Character",
-			Description = "Respawns you at the nearest spawn",
-			Callback = function() print("clicked") end,
-		})
-		main:AddToggle({ Name = "Sprint", Default = false, Callback = function(on) print(on) end })
-		main:AddSlider({ Name = "Walk Speed", Min = 16, Max = 100, Default = 16, Increment = 1, Callback = print })
-		main:AddDropdown({ Name = "Team", Options = { "Red", "Blue" }, Default = "Red", Callback = print })
-
-		window:Notify({ Title = "Loaded", Content = "Welcome back!", Duration = 4 })
-
-	WINDOW
-		AcrylicUI:CreateWindow({ Title, SubTitle, Size = Vector2, ToggleKey, Transparency = 0.2,
-		                         Blur = true, BlurSize = 14, Accent = Color3, ShowOpenButton = true, Parent })
-		window:AddTab(name | { Name, Icon })        window:SelectTab(tab | name)
-		window:SetVisible(bool)   window:Toggle()   window:SetMinimized(bool)
-		window:Notify({ Title, Content, Duration }) window:Destroy()
-
-		Every Add* method below also exists on the window itself. window:AddButton(...)
-		adds to the most recently created tab (a "Main" tab is created if there is none).
-
-	ELEMENTS (all on a tab)
-		AddButton   ({ Name, Description, Callback })                      -> :Fire() :SetText()
-		AddToggle   ({ Name, Description, Default, Flag, Callback })       -> :Set() :Get()
-		AddSlider   ({ Name, Description, Min, Max, Default, Increment,
-		               Suffix, Flag, Callback })                           -> :Set() :Get()
-		AddDropdown ({ Name, Options, Default, Multi, Flag, Callback })    -> :Set() :Get() :Refresh() :SetOpen()
-		AddInput    ({ Name, Description, Default, Placeholder, Numeric,
-		               Flag, Callback })                                   -> :Set() :Get()
-		AddKeybind  ({ Name, Description, Default, Flag, Callback,
-		               ChangedCallback })                                  -> :Set() :Get()
-		AddSection  (text)      AddLabel(text)      AddDivider()
-		AddParagraph({ Title, Content })                                   -> :Set()
-
-		Short form works too:  tab:AddButton("Name", callback)
-		Every element also has :SetVisible(bool) and :Destroy().
-		Values of elements created with a Flag are readable at AcrylicUI.Flags[flag].
+	Sora Library v1.0.0
+	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local Lighting = game:GetService("Lighting")
+local CoreGui = game:GetService("CoreGui")
 
-local Theme = {
-	Background = Color3.fromRGB(26, 27, 31),
-	Surface = Color3.fromRGB(255, 255, 255),
-	Stroke = Color3.fromRGB(255, 255, 255),
-	Text = Color3.fromRGB(236, 237, 241),
-	SubText = Color3.fromRGB(150, 152, 160),
-	Muted = Color3.fromRGB(70, 72, 79),
-	Accent = Color3.fromRGB(228, 230, 236),
-	AccentText = Color3.fromRGB(24, 25, 28),
+local Themes = {
+	Dark = {
+		Background = Color3.fromRGB(26, 27, 31),
+		PageGlass = Color3.fromRGB(36, 38, 44),
+		Surface = Color3.fromRGB(255, 255, 255),
+		Stroke = Color3.fromRGB(255, 255, 255),
+		Text = Color3.fromRGB(236, 237, 241),
+		SubText = Color3.fromRGB(150, 152, 160),
+		Muted = Color3.fromRGB(70, 72, 79),
+		Accent = Color3.fromRGB(228, 230, 236),
+		AccentText = Color3.fromRGB(24, 25, 28),
+	},
+	Midnight = {
+		Background = Color3.fromRGB(16, 20, 32),
+		PageGlass = Color3.fromRGB(24, 30, 48),
+		Surface = Color3.fromRGB(210, 224, 255),
+		Stroke = Color3.fromRGB(145, 175, 255),
+		Text = Color3.fromRGB(235, 240, 255),
+		SubText = Color3.fromRGB(138, 152, 188),
+		Muted = Color3.fromRGB(48, 60, 92),
+		Accent = Color3.fromRGB(110, 165, 255),
+		AccentText = Color3.fromRGB(14, 18, 28),
+	},
+	Nord = {
+		Background = Color3.fromRGB(28, 33, 43),
+		PageGlass = Color3.fromRGB(38, 45, 58),
+		Surface = Color3.fromRGB(236, 239, 244),
+		Stroke = Color3.fromRGB(136, 192, 208),
+		Text = Color3.fromRGB(236, 239, 244),
+		SubText = Color3.fromRGB(152, 164, 184),
+		Muted = Color3.fromRGB(67, 76, 94),
+		Accent = Color3.fromRGB(136, 192, 208),
+		AccentText = Color3.fromRGB(24, 28, 36),
+	},
+	Rose = {
+		Background = Color3.fromRGB(30, 20, 26),
+		PageGlass = Color3.fromRGB(44, 29, 38),
+		Surface = Color3.fromRGB(255, 235, 244),
+		Stroke = Color3.fromRGB(244, 114, 182),
+		Text = Color3.fromRGB(252, 236, 243),
+		SubText = Color3.fromRGB(185, 145, 164),
+		Muted = Color3.fromRGB(82, 52, 68),
+		Accent = Color3.fromRGB(244, 114, 182),
+		AccentText = Color3.fromRGB(32, 16, 24),
+	},
+	Emerald = {
+		Background = Color3.fromRGB(17, 29, 25),
+		PageGlass = Color3.fromRGB(25, 42, 36),
+		Surface = Color3.fromRGB(220, 252, 238),
+		Stroke = Color3.fromRGB(52, 211, 153),
+		Text = Color3.fromRGB(232, 250, 242),
+		SubText = Color3.fromRGB(134, 178, 160),
+		Muted = Color3.fromRGB(44, 76, 65),
+		Accent = Color3.fromRGB(52, 211, 153),
+		AccentText = Color3.fromRGB(14, 28, 22),
+	},
+	Amber = {
+		Background = Color3.fromRGB(30, 25, 18),
+		PageGlass = Color3.fromRGB(44, 37, 26),
+		Surface = Color3.fromRGB(254, 243, 199),
+		Stroke = Color3.fromRGB(251, 191, 36),
+		Text = Color3.fromRGB(250, 245, 232),
+		SubText = Color3.fromRGB(182, 166, 134),
+		Muted = Color3.fromRGB(82, 68, 44),
+		Accent = Color3.fromRGB(251, 191, 36),
+		AccentText = Color3.fromRGB(28, 22, 10),
+	},
 }
+
+local Theme = {}
+for k, v in pairs(Themes.Dark) do
+	Theme[k] = v
+end
 
 local Library = {
 	Version = "1.0.0",
 	Flags = {},
 	Theme = Theme,
+	Themes = Themes,
+	ActiveTheme = "Dark",
 }
 
 local FONT_FAMILY = "rbxasset://fonts/families/GothamSSm.json"
@@ -103,8 +114,14 @@ local MouseMovement = Enum.UserInputType.MouseMovement
 local MouseButton1 = Enum.UserInputType.MouseButton1
 local Touch = Enum.UserInputType.Touch
 
+local activeWindows = {}
+local notificationGui
+local notificationHolder
+local notificationCount = 0
+local themedObjects = {}
+
 ----------------------------------------------------------------------
--- Helpers
+-- Helpers & Theme Binding
 ----------------------------------------------------------------------
 
 local function create(className, properties, children)
@@ -134,10 +151,61 @@ local function create(className, properties, children)
 end
 
 local function tween(instance, duration, goal, style, direction)
+	if not instance or not instance.Parent then
+		return nil
+	end
 	local info = TweenInfo.new(duration, style or Enum.EasingStyle.Quint, direction or Enum.EasingDirection.Out)
 	local animation = TweenService:Create(instance, info, goal)
 	animation:Play()
 	return animation
+end
+
+local function bindTheme(instance, prop, themeKey, duration)
+	table.insert(themedObjects, {
+		Instance = instance,
+		Property = prop,
+		Key = themeKey,
+		Duration = duration or 0.25,
+	})
+end
+
+local function applyThemeToAll()
+	for i = #themedObjects, 1, -1 do
+		local item = themedObjects[i]
+		if not item.Instance or not item.Instance.Parent then
+			table.remove(themedObjects, i)
+		else
+			local color = Theme[item.Key]
+			if color then
+				if item.Duration > 0 then
+					tween(item.Instance, item.Duration, { [item.Property] = color }, Enum.EasingStyle.Quad)
+				else
+					item.Instance[item.Property] = color
+				end
+			end
+		end
+	end
+end
+
+local function getSafeGuiParent(customParent)
+	if customParent then
+		return customParent
+	end
+	local ok, result = pcall(function()
+		return CoreGui
+	end)
+	if ok and result then
+		local testOk = pcall(function()
+			local f = Instance.new("Folder")
+			f.Parent = result
+			f:Destroy()
+		end)
+		if testOk then
+			return result
+		end
+	end
+	local player = Players.LocalPlayer
+	return player and player:WaitForChild("PlayerGui")
 end
 
 local function corner(radius)
@@ -148,13 +216,15 @@ local function pill()
 	return create("UICorner", { CornerRadius = UDim.new(1, 0) })
 end
 
-local function border(transparency)
-	return create("UIStroke", {
-		Color = Theme.Stroke,
+local function border(transparency, themeKey)
+	local stroke = create("UIStroke", {
+		Color = Theme[themeKey or "Stroke"],
 		Transparency = transparency,
 		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	})
+	bindTheme(stroke, "Color", themeKey or "Stroke")
+	return stroke
 end
 
 local function safeCall(callback, ...)
@@ -164,7 +234,7 @@ local function safeCall(callback, ...)
 	task.spawn(function(...)
 		local ok, message = pcall(callback, ...)
 		if not ok then
-			warn("[AcrylicUI] Callback error: " .. tostring(message))
+			warn("[SoraLibrary] Callback error: " .. tostring(message))
 		end
 	end, ...)
 end
@@ -214,7 +284,7 @@ local function hasEnded(input)
 end
 
 ----------------------------------------------------------------------
--- Dragging (shared by the window, the open button and sliders)
+-- Dragging
 ----------------------------------------------------------------------
 
 local activeDrags = {}
@@ -337,21 +407,22 @@ local function attachGlow(sources, card, stroke, onState)
 end
 
 ----------------------------------------------------------------------
--- Small drawn glyphs (no image assets required)
+-- Small drawn glyphs
 ----------------------------------------------------------------------
 
-local function drawBar(parent, width, height, rotation, yOffset, color)
-	return create("Frame", {
+local function drawBar(parent, width, height, rotation, yOffset, colorKey)
+	local bar = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, yOffset or 0),
 		Size = UDim2.fromOffset(width, height),
 		Rotation = rotation or 0,
-		BackgroundColor3 = color or Theme.Text,
+		BackgroundColor3 = Theme[colorKey or "Text"],
 		Parent = parent,
 	}, { pill() })
+	bindTheme(bar, "BackgroundColor3", colorKey or "Text")
+	return bar
 end
 
--- Points down at rotation 0, right at -90, up at 180.
 local function drawChevron(parent, rotation)
 	local holder = create("Frame", {
 		Name = "Chevron",
@@ -362,7 +433,7 @@ local function drawChevron(parent, rotation)
 		Parent = parent,
 	})
 	for _, side in ipairs({ -1, 1 }) do
-		create("Frame", {
+		local seg = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.5, side * 2.5, 0.5, 0),
 			Size = UDim2.fromOffset(7, 2),
@@ -370,6 +441,7 @@ local function drawChevron(parent, rotation)
 			BackgroundColor3 = Theme.SubText,
 			Parent = holder,
 		}, { pill() })
+		bindTheme(seg, "BackgroundColor3", "SubText")
 	end
 	return holder
 end
@@ -392,9 +464,10 @@ local function addHeader(parent, name, description, rowHeight, widthScale, width
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = parent,
 	})
+	bindTheme(title, "TextColor3", "Text")
 
 	if description then
-		create("TextLabel", {
+		local desc = create("TextLabel", {
 			Name = "Description",
 			BackgroundTransparency = 1,
 			Position = UDim2.new(0, 14, 0, 29),
@@ -407,6 +480,7 @@ local function addHeader(parent, name, description, rowHeight, widthScale, width
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Parent = parent,
 		})
+		bindTheme(desc, "TextColor3", "SubText")
 	end
 
 	return title
@@ -461,7 +535,8 @@ function Tab:_card(height, clickable)
 		card.AutoButtonColor = false
 	end
 	corner(8).Parent = card
-	local stroke = border(STROKE_IDLE)
+	bindTheme(card, "BackgroundColor3", "Surface")
+	local stroke = border(STROKE_IDLE, "Stroke")
 	stroke.Parent = card
 	card.Parent = self._page
 	return card, stroke
@@ -484,6 +559,7 @@ function Tab:AddSection(first)
 	}, {
 		create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }),
 	})
+	bindTheme(label, "TextColor3", "SubText")
 
 	local element = {}
 	function element:Set(text)
@@ -511,6 +587,7 @@ function Tab:AddLabel(first)
 	}, {
 		create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }),
 	})
+	bindTheme(label, "TextColor3", "SubText")
 
 	local element = {}
 	function element:Set(text)
@@ -520,21 +597,22 @@ function Tab:AddLabel(first)
 end
 
 function Tab:AddDivider()
+	local line = create("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.Stroke,
+		BackgroundTransparency = 0.9,
+	})
+	bindTheme(line, "BackgroundColor3", "Stroke")
+
 	local holder = create("Frame", {
 		Name = "Divider",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 9),
 		LayoutOrder = self:_nextOrder(),
 		Parent = self._page,
-	}, {
-		create("Frame", {
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 0, 0.5, 0),
-			Size = UDim2.new(1, 0, 0, 1),
-			BackgroundColor3 = Theme.Stroke,
-			BackgroundTransparency = 0.9,
-		}),
-	})
+	}, { line })
 	return finishElement({}, holder)
 end
 
@@ -569,6 +647,8 @@ function Tab:AddParagraph(first, second)
 		LayoutOrder = 1,
 		Parent = card,
 	})
+	bindTheme(title, "TextColor3", "Text")
+
 	local content = create("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
@@ -583,6 +663,7 @@ function Tab:AddParagraph(first, second)
 		LayoutOrder = 2,
 		Parent = card,
 	})
+	bindTheme(content, "TextColor3", "SubText")
 
 	local element = {}
 	function element:Set(newConfig)
@@ -625,6 +706,61 @@ function Tab:AddButton(first, second)
 	end
 	function element:SetText(text)
 		title.Text = tostring(text)
+	end
+	return finishElement(element, card)
+end
+
+function Tab:AddDestroyButton(first, second)
+	local config = resolveConfig(first, second)
+	if config.Name == nil and config.Title == nil and config.Text == nil then
+		config.Name = "Destroy UI"
+	end
+	if config.Description == nil then
+		config.Description = "Completely removes Sora Library and all UI elements"
+	end
+
+	local card, stroke = self:_card(rowHeightFor(config), true)
+	local title = addHeader(card, nameOf(config, "Destroy UI"), config.Description, ROW_HEIGHT, 1, -92)
+	title.TextColor3 = Color3.fromRGB(255, 110, 110)
+
+	local pillBadge = create("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(64, 24),
+		BackgroundColor3 = Color3.fromRGB(220, 58, 66),
+		BackgroundTransparency = 0.18,
+		Parent = card,
+	}, {
+		corner(6),
+		create("TextLabel", {
+			Size = UDim2.new(1, 0, 1, 0),
+			BackgroundTransparency = 1,
+			FontFace = Fonts.Bold,
+			Text = "DESTROY",
+			TextColor3 = Color3.fromRGB(255, 255, 255),
+			TextSize = 10,
+		}),
+	})
+
+	attachGlow({ card }, card, stroke, function(hovering)
+		tween(pillBadge, 0.2, { BackgroundTransparency = hovering and 0.05 or 0.18 }, Enum.EasingStyle.Quad)
+	end)
+
+	local win = self._window
+	local function destroyAll()
+		safeCall(config.Callback)
+		if win then
+			win:DestroyAll()
+		else
+			Library:DestroyAll()
+		end
+	end
+
+	card.Activated:Connect(destroyAll)
+
+	local element = {}
+	function element:Fire()
+		destroyAll()
 	end
 	return finishElement(element, card)
 end
@@ -733,6 +869,7 @@ function Tab:AddSlider(first, second)
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = card,
 	})
+	bindTheme(valueLabel, "TextColor3", "SubText")
 
 	local hitArea = create("TextButton", {
 		Name = "Track",
@@ -753,20 +890,23 @@ function Tab:AddSlider(first, second)
 		BackgroundTransparency = 0.3,
 		Parent = hitArea,
 	}, { pill() })
+	bindTheme(rail, "BackgroundColor3", "Muted")
 
 	local fill = create("Frame", {
 		Size = UDim2.new(0, 0, 1, 0),
 		BackgroundColor3 = Theme.Accent,
 		Parent = rail,
 	}, { pill() })
+	bindTheme(fill, "BackgroundColor3", "Accent")
 
 	local knob = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0, 0, 0.5, 0),
 		Size = UDim2.fromOffset(12, 12),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundColor3 = Theme.Accent,
 		Parent = rail,
 	}, { pill() })
+	bindTheme(knob, "BackgroundColor3", "Accent")
 
 	local function snap(number)
 		number = math.clamp(number, minimum, maximum)
@@ -888,6 +1028,7 @@ function Tab:AddDropdown(first, second)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = header,
 	})
+	bindTheme(valueLabel, "TextColor3", "SubText")
 
 	local arrow = drawChevron(header, 0)
 	arrow.Position = UDim2.new(1, -20, 0.5, 0)
@@ -906,6 +1047,7 @@ function Tab:AddDropdown(first, second)
 	}, {
 		create("UIListLayout", { Padding = UDim.new(0, OPTION_GAP), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	bindTheme(list, "ScrollBarImageColor3", "Stroke")
 
 	local function listHeight()
 		local visible = math.min(#options, MAX_VISIBLE)
@@ -1006,6 +1148,7 @@ function Tab:AddDropdown(first, second)
 				LayoutOrder = index,
 				Parent = list,
 			}, { corner(6) })
+			bindTheme(button, "BackgroundColor3", "Surface")
 
 			local label = create("TextLabel", {
 				BackgroundTransparency = 1,
@@ -1028,6 +1171,7 @@ function Tab:AddDropdown(first, second)
 				BackgroundTransparency = 1,
 				Parent = button,
 			}, { pill() })
+			bindTheme(dot, "BackgroundColor3", "Accent")
 
 			local entry = { Button = button, Label = label, Dot = dot, Hover = false }
 			entries[option] = entry
@@ -1119,12 +1263,37 @@ function Tab:AddDropdown(first, second)
 	return finishElement(element, card)
 end
 
+function Tab:AddThemePicker(first, second)
+	local config = resolveConfig(first, second)
+	local themeNames = {}
+	for name in pairs(Themes) do
+		table.insert(themeNames, name)
+	end
+	table.sort(themeNames)
+
+	local win = self._window
+	return self:AddDropdown({
+		Name = nameOf(config, "Theme"),
+		Options = config.Options or themeNames,
+		Default = config.Default or Library.ActiveTheme,
+		Flag = config.Flag,
+		Callback = function(chosen)
+			if win then
+				win:SetTheme(chosen)
+			else
+				Library:SetTheme(chosen)
+			end
+			safeCall(config.Callback, chosen)
+		end,
+	})
+end
+
 function Tab:AddInput(first, second)
 	local config = resolveConfig(first, second)
 	local card, stroke = self:_card(rowHeightFor(config), false)
 	addHeader(card, nameOf(config, "Input"), config.Description, ROW_HEIGHT, 0.55, -22)
 
-	local boxStroke = border(0.88)
+	local boxStroke = border(0.88, "Stroke")
 	local box = create("TextBox", {
 		Name = "Box",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -1147,6 +1316,8 @@ function Tab:AddInput(first, second)
 		boxStroke,
 		create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
 	})
+	bindTheme(box, "TextColor3", "Text")
+	bindTheme(box, "PlaceholderColor3", "SubText")
 
 	local element = { Value = box.Text }
 
@@ -1216,6 +1387,7 @@ function Tab:AddKeybind(first, second)
 		create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
 		create("UISizeConstraint", { MinSize = Vector2.new(36, 26) }),
 	})
+	bindTheme(badge, "TextColor3", "Text")
 
 	local function render()
 		if listening then
@@ -1286,22 +1458,19 @@ end
 -- Notifications
 ----------------------------------------------------------------------
 
-local notificationHolder
-local notificationCount = 0
-
 local function getNotificationHolder()
-	if notificationHolder and notificationHolder.Parent then
+	if notificationGui and notificationGui.Parent and notificationHolder and notificationHolder.Parent then
 		return notificationHolder
 	end
 
-	local player = Players.LocalPlayer
-	local gui = create("ScreenGui", {
-		Name = "AcrylicUI_Notifications",
+	local parent = getSafeGuiParent()
+	notificationGui = create("ScreenGui", {
+		Name = "SoraLibrary_Notifications",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		DisplayOrder = 200,
-		Parent = player:WaitForChild("PlayerGui"),
+		Parent = parent,
 	})
 
 	notificationHolder = create("Frame", {
@@ -1310,7 +1479,7 @@ local function getNotificationHolder()
 		Position = UDim2.new(1, -14, 1, -14),
 		Size = UDim2.new(1, -28, 1, -28),
 		BackgroundTransparency = 1,
-		Parent = gui,
+		Parent = notificationGui,
 	}, {
 		create("UISizeConstraint", { MaxSize = Vector2.new(300, math.huge) }),
 		create("UIListLayout", {
@@ -1345,6 +1514,44 @@ function Library:Notify(first, second)
 		Size = UDim2.new(1, 0, 1, 0),
 		BackgroundColor3 = Theme.Accent,
 	}, { pill() })
+	bindTheme(progress, "BackgroundColor3", "Accent")
+
+	local titleLbl = create("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		FontFace = Fonts.Medium,
+		Text = tostring(config.Title or "Notification"),
+		TextColor3 = Theme.Text,
+		TextSize = 14,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 1,
+	})
+	bindTheme(titleLbl, "TextColor3", "Text")
+
+	local contentLbl = create("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		FontFace = Fonts.Regular,
+		Text = tostring(config.Content or config.Description or ""),
+		TextColor3 = Theme.SubText,
+		TextSize = 13,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Visible = (config.Content or config.Description) ~= nil,
+		LayoutOrder = 2,
+	})
+	bindTheme(contentLbl, "TextColor3", "SubText")
+
+	local track = create("Frame", {
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = Theme.Stroke,
+		BackgroundTransparency = 0.9,
+		LayoutOrder = 3,
+	}, { pill(), progress })
+	bindTheme(track, "BackgroundColor3", "Stroke")
 
 	local card = create("Frame", {
 		Position = hiddenPosition,
@@ -1355,7 +1562,7 @@ function Library:Notify(first, second)
 		Parent = wrapper,
 	}, {
 		corner(10),
-		border(0.82),
+		border(0.82, "Stroke"),
 		create("UIPadding", {
 			PaddingTop = UDim.new(0, 12),
 			PaddingBottom = UDim.new(0, 12),
@@ -1363,38 +1570,11 @@ function Library:Notify(first, second)
 			PaddingRight = UDim.new(0, 14),
 		}),
 		create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
-		create("TextLabel", {
-			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			FontFace = Fonts.Medium,
-			Text = tostring(config.Title or "Notification"),
-			TextColor3 = Theme.Text,
-			TextSize = 14,
-			TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			LayoutOrder = 1,
-		}),
-		create("TextLabel", {
-			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			FontFace = Fonts.Regular,
-			Text = tostring(config.Content or config.Description or ""),
-			TextColor3 = Theme.SubText,
-			TextSize = 13,
-			TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Visible = (config.Content or config.Description) ~= nil,
-			LayoutOrder = 2,
-		}),
-		create("Frame", {
-			Size = UDim2.new(1, 0, 0, 2),
-			BackgroundColor3 = Theme.Stroke,
-			BackgroundTransparency = 0.9,
-			LayoutOrder = 3,
-		}, { pill(), progress }),
+		titleLbl,
+		contentLbl,
+		track,
 	})
+	bindTheme(card, "BackgroundColor3", "Background")
 
 	tween(card, 0.5, { Position = UDim2.new(0, 0, 0, 0) })
 	tween(progress, duration, { Size = UDim2.new(0, 0, 1, 0) }, Enum.EasingStyle.Linear)
@@ -1406,14 +1586,65 @@ function Library:Notify(first, second)
 		end
 		dismissed = true
 		local animation = tween(card, 0.35, { Position = hiddenPosition }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-		animation.Completed:Connect(function()
+		if animation then
+			animation.Completed:Connect(function()
+				if wrapper and wrapper.Parent then
+					wrapper:Destroy()
+				end
+			end)
+		elseif wrapper and wrapper.Parent then
 			wrapper:Destroy()
-		end)
+		end
 	end
 
 	task.delay(duration, dismiss)
 
 	return { Dismiss = dismiss }
+end
+
+----------------------------------------------------------------------
+-- Theme API
+----------------------------------------------------------------------
+
+function Library:SetTheme(themeOrName)
+	local chosen
+	if typeof(themeOrName) == "table" then
+		chosen = themeOrName
+		Library.ActiveTheme = themeOrName.Name or "Custom"
+	elseif typeof(themeOrName) == "string" and Themes[themeOrName] then
+		chosen = Themes[themeOrName]
+		Library.ActiveTheme = themeOrName
+	else
+		return
+	end
+
+	for key, val in pairs(chosen) do
+		if typeof(val) == "Color3" then
+			Theme[key] = val
+		end
+	end
+
+	applyThemeToAll()
+	for _, win in ipairs(activeWindows) do
+		if win._refreshTabColors then
+			win:_refreshTabColors()
+		end
+	end
+end
+
+function Library:DestroyAll()
+	for i = #activeWindows, 1, -1 do
+		local win = activeWindows[i]
+		if win then
+			win:Destroy()
+		end
+	end
+	table.clear(activeWindows)
+	if notificationGui and notificationGui.Parent then
+		notificationGui:Destroy()
+		notificationGui = nil
+		notificationHolder = nil
+	end
 end
 
 ----------------------------------------------------------------------
@@ -1428,12 +1659,14 @@ function Window:_track(connection)
 	return connection
 end
 
-function Window:_updateBlur()
-	if not self._blur then
-		return
+function Window:_refreshTabColors()
+	for _, tab in ipairs(self._tabs) do
+		self:_renderTab(tab)
 	end
-	local active = self._visible and not self._minimized
-	tween(self._blur, 0.4, { Size = active and self._blurSize or 0 }, Enum.EasingStyle.Quad)
+end
+
+function Window:SetTheme(themeOrName)
+	Library:SetTheme(themeOrName)
 end
 
 function Window:AddTab(first)
@@ -1489,6 +1722,26 @@ function Window:AddTab(first)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
 
+	-- Scoped page frost layer (does not blur the entire screen)
+	local pageFrost = create("Frame", {
+		Name = "PageFrost",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Theme.PageGlass,
+		BackgroundTransparency = self._pageBlurEnabled and 0.62 or 1,
+		ZIndex = 0,
+	}, {
+		corner(10),
+		create("UIGradient", {
+			Rotation = 35,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.15),
+				NumberSequenceKeypoint.new(0.5, 0.45),
+				NumberSequenceKeypoint.new(1, 0.2),
+			}),
+		}),
+	})
+	bindTheme(pageFrost, "BackgroundColor3", "PageGlass")
+
 	local page = create("ScrollingFrame", {
 		Name = name,
 		BackgroundTransparency = 1,
@@ -1501,6 +1754,7 @@ function Window:AddTab(first)
 		Visible = false,
 		Parent = self._pages,
 	}, {
+		pageFrost,
 		layout,
 		create("UIPadding", {
 			PaddingTop = UDim.new(0, 12),
@@ -1509,6 +1763,7 @@ function Window:AddTab(first)
 			PaddingRight = UDim.new(0, 14),
 		}),
 	})
+	bindTheme(page, "ScrollBarImageColor3", "Stroke")
 
 	local scale = self._scale
 	local function updateCanvas()
@@ -1529,12 +1784,14 @@ function Window:AddTab(first)
 		_label = label,
 		_icon = icon,
 		_page = page,
+		_frost = pageFrost,
 		_order = 0,
 		_hover = false,
 		_updateCanvas = updateCanvas,
 	}, Tab)
 
 	table.insert(self._tabs, tab)
+	table.insert(self._pageFrosts, pageFrost)
 	self._tabScroll.CanvasSize = UDim2.new(0, 0, 0, offsetY + TAB_HEIGHT + TAB_PADDING)
 
 	button.InputBegan:Connect(function(input)
@@ -1562,7 +1819,7 @@ end
 
 function Window:_renderTab(tab)
 	local active = self._current == tab
-	local color = active and Theme.Text or tab._hover and Color3.fromRGB(205, 207, 214) or Theme.SubText
+	local color = active and Theme.Text or tab._hover and Theme.Text or Theme.SubText
 	tween(tab._label, 0.25, { TextColor3 = color }, Enum.EasingStyle.Quad)
 	if tab._icon then
 		tween(tab._icon, 0.25, { ImageColor3 = color }, Enum.EasingStyle.Quad)
@@ -1621,11 +1878,15 @@ function Window:SelectTab(target, instant)
 
 		local oldPage = previous._page
 		local exit = tween(oldPage, 0.45, { Position = UDim2.new(0, 0, -direction, 0) })
-		exit.Completed:Connect(function()
-			if self._current ~= previous then
-				oldPage.Visible = false
-			end
-		end)
+		if exit then
+			exit.Completed:Connect(function()
+				if self._current ~= previous then
+					oldPage.Visible = false
+				end
+			end)
+		else
+			oldPage.Visible = false
+		end
 	end
 
 	tab._updateCanvas()
@@ -1637,7 +1898,6 @@ function Window:SetVisible(visible)
 		return
 	end
 	self._visible = visible
-	self:_updateBlur()
 
 	local root, scale = self._root, self._scale
 	local opener, openerScale = self._opener, self._openerScale
@@ -1645,25 +1905,35 @@ function Window:SetVisible(visible)
 	if visible then
 		root.Visible = true
 		local animation = tween(scale, 0.45, { Scale = 1 })
-		animation.Completed:Connect(function()
-			if self._visible and self._current then
-				self._current._updateCanvas()
-			end
-		end)
+		if animation then
+			animation.Completed:Connect(function()
+				if self._visible and self._current then
+					self._current._updateCanvas()
+				end
+			end)
+		end
 
 		local hide = tween(openerScale, 0.25, { Scale = 0.01 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		hide.Completed:Connect(function()
-			if self._visible then
-				opener.Visible = false
-			end
-		end)
+		if hide then
+			hide.Completed:Connect(function()
+				if self._visible then
+					opener.Visible = false
+				end
+			end)
+		else
+			opener.Visible = false
+		end
 	else
 		local animation = tween(scale, 0.3, { Scale = 0.01 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-		animation.Completed:Connect(function()
-			if not self._visible then
-				root.Visible = false
-			end
-		end)
+		if animation then
+			animation.Completed:Connect(function()
+				if not self._visible then
+					root.Visible = false
+				end
+			end)
+		else
+			root.Visible = false
+		end
 
 		if self._showOpener then
 			opener.Visible = true
@@ -1682,7 +1952,12 @@ function Window:SetMinimized(minimized)
 		return
 	end
 	self._minimized = minimized
-	self:_updateBlur()
+
+	-- Green maximize button only appears when minimized
+	if self._maximizeButton then
+		self._maximizeButton.Visible = minimized
+	end
+
 	tween(self._body, 0.45, {
 		Size = minimized and UDim2.new(1, 0, 0, TOPBAR_HEIGHT) or UDim2.new(1, 0, 1, 0),
 	})
@@ -1697,11 +1972,19 @@ function Window:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
-	if self._blur then
-		self._blur:Destroy()
-		self._blur = nil
+
+	local idx = table.find(activeWindows, self)
+	if idx then
+		table.remove(activeWindows, idx)
 	end
-	self._gui:Destroy()
+
+	if self._gui and self._gui.Parent then
+		self._gui:Destroy()
+	end
+end
+
+function Window:DestroyAll()
+	Library:DestroyAll()
 end
 
 function Library:CreateWindow(config)
@@ -1710,9 +1993,9 @@ function Library:CreateWindow(config)
 	end
 	config = config or {}
 
-	local player = Players.LocalPlayer
-	assert(player, "[AcrylicUI] CreateWindow must be called from a LocalScript.")
-
+	if config.Theme then
+		Library:SetTheme(config.Theme)
+	end
 	if typeof(config.Accent) == "Color3" then
 		Theme.Accent = config.Accent
 	end
@@ -1729,13 +2012,16 @@ function Library:CreateWindow(config)
 		toggleKey = Enum.KeyCode.RightShift
 	end
 
+	local pageBlurEnabled = config.PageBlur ~= false and config.Blur ~= false
+	local guiParent = getSafeGuiParent(config.Parent)
+
 	local gui = create("ScreenGui", {
-		Name = "AcrylicUI",
+		Name = "SoraLibrary",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		DisplayOrder = tonumber(config.DisplayOrder) or 100,
-		Parent = config.Parent or player:WaitForChild("PlayerGui"),
+		Parent = guiParent,
 	})
 
 	local function viewport()
@@ -1810,25 +2096,27 @@ function Library:CreateWindow(config)
 			}),
 		}),
 	})
+	bindTheme(main, "BackgroundColor3", "Background")
 
 	-- Top bar
+	local topDivider = create("Frame", {
+		Name = "Divider",
+		Position = UDim2.new(0, 0, 1, -1),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.Stroke,
+		BackgroundTransparency = 0.92,
+	})
+	bindTheme(topDivider, "BackgroundColor3", "Stroke")
+
 	local topBar = create("Frame", {
 		Name = "TopBar",
 		Size = UDim2.new(1, 0, 0, TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
 		Active = true,
 		Parent = main,
-	}, {
-		create("Frame", {
-			Name = "Divider",
-			Position = UDim2.new(0, 0, 1, -1),
-			Size = UDim2.new(1, 0, 0, 1),
-			BackgroundColor3 = Theme.Stroke,
-			BackgroundTransparency = 0.92,
-		}),
-	})
+	}, { topDivider })
 
-	local titleText = escapeRichText(tostring(config.Title or "Acrylic UI"))
+	local titleText = escapeRichText(tostring(config.Title or "Sora UI"))
 	local subTitle = config.SubTitle or config.Subtitle
 	if subTitle then
 		local color = Theme.SubText
@@ -1842,11 +2130,11 @@ function Library:CreateWindow(config)
 			)
 	end
 
-	create("TextLabel", {
+	local titleLabel = create("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 18, 0, 0),
-		Size = UDim2.new(1, -110, 1, 0),
+		Size = UDim2.new(1, -125, 1, 0),
 		FontFace = Fonts.Bold,
 		RichText = true,
 		Text = titleText,
@@ -1856,39 +2144,47 @@ function Library:CreateWindow(config)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = topBar,
 	})
+	bindTheme(titleLabel, "TextColor3", "Text")
 
-	local function controlButton(name, xOffset)
-		local button = create("TextButton", {
+	-- Circle Window Controls: Yellow = Minimize, Red = Close, Green = Maximize (only shown when minimized)
+	local function circleButton(name, xOffset, fillColor)
+		local btn = create("TextButton", {
 			Name = name,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, xOffset, 0.5, 0),
-			Size = UDim2.fromOffset(32, 32),
-			BackgroundColor3 = Theme.Surface,
-			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(14, 14),
+			BackgroundColor3 = fillColor,
+			BackgroundTransparency = 0.1,
 			Text = "",
 			AutoButtonColor = false,
 			Parent = topBar,
-		}, { corner(8) })
+		}, {
+			pill(),
+			create("UIStroke", {
+				Color = Color3.fromRGB(0, 0, 0),
+				Transparency = 0.65,
+				Thickness = 1,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			}),
+		})
 
-		button.InputBegan:Connect(function(input)
+		btn.InputBegan:Connect(function(input)
 			if input.UserInputType == MouseMovement or input.UserInputType == Touch then
-				tween(button, 0.2, { BackgroundTransparency = 0.88 }, Enum.EasingStyle.Quad)
+				tween(btn, 0.15, { Size = UDim2.fromOffset(16, 16), BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
 			end
 		end)
-		button.InputEnded:Connect(function(input)
+		btn.InputEnded:Connect(function(input)
 			if input.UserInputType == MouseMovement or input.UserInputType == Touch then
-				tween(button, 0.2, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+				tween(btn, 0.15, { Size = UDim2.fromOffset(14, 14), BackgroundTransparency = 0.1 }, Enum.EasingStyle.Quad)
 			end
 		end)
-		return button
+		return btn
 	end
 
-	local closeButton = controlButton("Close", -8)
-	drawBar(closeButton, 13, 2, 45)
-	drawBar(closeButton, 13, 2, -45)
-
-	local minimizeButton = controlButton("Minimize", -44)
-	drawBar(minimizeButton, 12, 2, 0)
+	local redCloseButton = circleButton("Close", -14, Color3.fromRGB(255, 95, 86))
+	local yellowMinimizeButton = circleButton("Minimize", -36, Color3.fromRGB(255, 189, 46))
+	local greenMaximizeButton = circleButton("Maximize", -58, Color3.fromRGB(39, 201, 63))
+	greenMaximizeButton.Visible = false
 
 	-- Sidebar
 	local sidebar = create("Frame", {
@@ -1909,6 +2205,14 @@ function Library:CreateWindow(config)
 		Parent = sidebar,
 	})
 
+	local accentBar = create("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(3, 14),
+		BackgroundColor3 = Theme.Accent,
+	}, { pill() })
+	bindTheme(accentBar, "BackgroundColor3", "Accent")
+
 	local highlight = create("Frame", {
 		Name = "Highlight",
 		Position = UDim2.new(0, TAB_PADDING, 0, TAB_PADDING),
@@ -1920,13 +2224,9 @@ function Library:CreateWindow(config)
 		Parent = tabScroll,
 	}, {
 		corner(8),
-		create("Frame", {
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 0, 0.5, 0),
-			Size = UDim2.fromOffset(3, 14),
-			BackgroundColor3 = Theme.Accent,
-		}, { pill() }),
+		accentBar,
 	})
+	bindTheme(highlight, "BackgroundColor3", "Surface")
 
 	local tabList = create("Frame", {
 		Name = "List",
@@ -1953,6 +2253,7 @@ function Library:CreateWindow(config)
 		BackgroundTransparency = 0.92,
 		Parent = main,
 	})
+	bindTheme(sidebarDivider, "BackgroundColor3", "Stroke")
 
 	local pages = create("Frame", {
 		Name = "Pages",
@@ -1976,14 +2277,11 @@ function Library:CreateWindow(config)
 		AutoButtonColor = false,
 		Visible = false,
 		Parent = gui,
-	}, { corner(12), border(0.7), openerScale })
-	for line = -1, 1 do
-		drawBar(opener, 16, 2, 0, line * 5)
-	end
+	}, { corner(12), border(0.7, "Stroke"), openerScale })
+	bindTheme(opener, "BackgroundColor3", "Background")
 
-	local blur
-	if config.Blur ~= false then
-		blur = create("BlurEffect", { Name = "AcrylicUI_Blur", Size = 0, Parent = Lighting })
+	for line = -1, 1 do
+		drawBar(opener, 16, 2, 0, line * 5, "Text")
 	end
 
 	local showOpener = config.ShowOpenButton
@@ -2004,14 +2302,17 @@ function Library:CreateWindow(config)
 		_opener = opener,
 		_openerScale = openerScale,
 		_showOpener = showOpener,
-		_blur = blur,
-		_blurSize = tonumber(config.BlurSize) or 14,
+		_maximizeButton = greenMaximizeButton,
+		_pageBlurEnabled = pageBlurEnabled,
+		_pageFrosts = {},
 		_tabs = {},
 		_connections = {},
 		_current = nil,
 		_visible = true,
 		_minimized = false,
 	}, Window)
+
+	table.insert(activeWindows, window)
 
 	-- Responsive sizing
 	local currentSize = wantedSize
@@ -2094,12 +2395,17 @@ function Library:CreateWindow(config)
 		window:SetVisible(true)
 	end)
 
-	closeButton.Activated:Connect(function()
+	-- Circle button actions: Red = Close, Yellow = Minimize, Green = Maximize (when minimized)
+	redCloseButton.Activated:Connect(function()
 		window:SetVisible(false)
 	end)
 
-	minimizeButton.Activated:Connect(function()
-		window:SetMinimized(not window._minimized)
+	yellowMinimizeButton.Activated:Connect(function()
+		window:SetMinimized(true)
+	end)
+
+	greenMaximizeButton.Activated:Connect(function()
+		window:SetMinimized(false)
 	end)
 
 	if toggleKey then
@@ -2112,12 +2418,13 @@ function Library:CreateWindow(config)
 
 	-- Entrance
 	local entrance = tween(scale, 0.5, { Scale = 1 })
-	entrance.Completed:Connect(function()
-		if window._current then
-			window._current._updateCanvas()
-		end
-	end)
-	window:_updateBlur()
+	if entrance then
+		entrance.Completed:Connect(function()
+			if window._current then
+				window._current._updateCanvas()
+			end
+		end)
+	end
 
 	return window
 end
