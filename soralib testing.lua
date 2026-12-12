@@ -1,5 +1,5 @@
 --[[
-	Sora Library v1.0.0
+	Sora Library v1.0.1
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
 
@@ -83,7 +83,7 @@ for k, v in pairs(Themes.Dark) do
 end
 
 local Library = {
-	Version = "1.0.0",
+	Version = "1.0.1",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -1766,12 +1766,31 @@ function Window:AddTab(first)
 	bindTheme(page, "ScrollBarImageColor3", "Stroke")
 
 	local scale = self._scale
+	local updatingCanvas = false
+	local lastCanvasHeight = -1
+
 	local function updateCanvas()
+		if updatingCanvas then
+			return
+		end
 		local factor = scale.Scale
 		if factor < 0.2 then
 			return
 		end
-		page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y / factor + 24)
+
+		updatingCanvas = true
+		local ok, err = pcall(function()
+			local targetHeight = math.ceil(layout.AbsoluteContentSize.Y / factor) + 24
+			if math.abs(targetHeight - lastCanvasHeight) > 1 then
+				lastCanvasHeight = targetHeight
+				page.CanvasSize = UDim2.new(0, 0, 0, targetHeight)
+			end
+		end)
+		updatingCanvas = false
+
+		if not ok then
+			warn("[SoraLibrary] updateCanvas error: " .. tostring(err))
+		end
 	end
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateCanvas)
 
@@ -1953,14 +1972,61 @@ function Window:SetMinimized(minimized)
 	end
 	self._minimized = minimized
 
-	-- Green maximize button only appears when minimized
-	if self._maximizeButton then
-		self._maximizeButton.Visible = minimized
+	local greenBtn = self._maximizeButton
+	local greenScale = self._maximizeScale
+	local greenStroke = self._maximizeStroke
+
+	-- Animated show/hide for the green maximize button
+	if greenBtn and greenScale then
+		if minimized then
+			greenBtn.Visible = true
+			greenBtn.Position = UDim2.new(1, -46, 0.5, 0)
+			greenBtn.BackgroundTransparency = 1
+			greenScale.Scale = 0.01
+			if greenStroke then
+				greenStroke.Transparency = 1
+			end
+
+			tween(greenBtn, 0.32, {
+				Position = UDim2.new(1, -58, 0.5, 0),
+				BackgroundTransparency = 0.1,
+			}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			tween(greenScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			if greenStroke then
+				tween(greenStroke, 0.25, { Transparency = 0.65 }, Enum.EasingStyle.Quad)
+			end
+		else
+			tween(greenBtn, 0.22, {
+				Position = UDim2.new(1, -46, 0.5, 0),
+				BackgroundTransparency = 1,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			if greenStroke then
+				tween(greenStroke, 0.18, { Transparency = 1 }, Enum.EasingStyle.Quad)
+			end
+			local hideAnim = tween(greenScale, 0.22, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			if hideAnim then
+				hideAnim.Completed:Connect(function()
+					if not self._minimized then
+						greenBtn.Visible = false
+					end
+				end)
+			else
+				greenBtn.Visible = false
+			end
+		end
+	end
+
+	-- Smoothly fade content divider & collapse/expand body height
+	if self._topDivider then
+		tween(self._topDivider, 0.3, { BackgroundTransparency = minimized and 1 or 0.92 }, Enum.EasingStyle.Quad)
+	end
+	if self._sidebarDivider then
+		tween(self._sidebarDivider, 0.3, { BackgroundTransparency = minimized and 1 or 0.92 }, Enum.EasingStyle.Quad)
 	end
 
 	tween(self._body, 0.45, {
 		Size = minimized and UDim2.new(1, 0, 0, TOPBAR_HEIGHT) or UDim2.new(1, 0, 1, 0),
-	})
+	}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 end
 
 function Window:Notify(...)
@@ -2146,8 +2212,23 @@ function Library:CreateWindow(config)
 	})
 	bindTheme(titleLabel, "TextColor3", "Text")
 
-	-- Circle Window Controls: Yellow = Minimize, Red = Close, Green = Maximize (only shown when minimized)
+	-- Circle Window Controls: Yellow = Minimize, Red = Close, Green = Maximize (animated show/hide)
 	local function circleButton(name, xOffset, fillColor)
+		local btnScale = create("UIScale", { Scale = 1 })
+		local btnStroke = create("UIStroke", {
+			Color = Color3.fromRGB(0, 0, 0),
+			Transparency = 0.65,
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		})
+		local sheen = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, 0),
+			Size = UDim2.fromOffset(6, 6),
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = 1,
+		}, { pill() })
+
 		local btn = create("TextButton", {
 			Name = name,
 			AnchorPoint = Vector2.new(1, 0.5),
@@ -2160,31 +2241,38 @@ function Library:CreateWindow(config)
 			Parent = topBar,
 		}, {
 			pill(),
-			create("UIStroke", {
-				Color = Color3.fromRGB(0, 0, 0),
-				Transparency = 0.65,
-				Thickness = 1,
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			}),
+			btnScale,
+			btnStroke,
+			sheen,
 		})
 
 		btn.InputBegan:Connect(function(input)
-			if input.UserInputType == MouseMovement or input.UserInputType == Touch then
-				tween(btn, 0.15, { Size = UDim2.fromOffset(16, 16), BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+			if input.UserInputType == MouseMovement then
+				tween(btnScale, 0.22, { Scale = 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				tween(btn, 0.18, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+				tween(sheen, 0.18, { BackgroundTransparency = 0.65 }, Enum.EasingStyle.Quad)
+			elseif isPress(input) then
+				tween(btnScale, 0.12, { Scale = 0.88 }, Enum.EasingStyle.Quad)
+				tween(sheen, 0.12, { BackgroundTransparency = 0.45 }, Enum.EasingStyle.Quad)
 			end
 		end)
 		btn.InputEnded:Connect(function(input)
-			if input.UserInputType == MouseMovement or input.UserInputType == Touch then
-				tween(btn, 0.15, { Size = UDim2.fromOffset(14, 14), BackgroundTransparency = 0.1 }, Enum.EasingStyle.Quad)
+			if input.UserInputType == MouseMovement or isPress(input) then
+				tween(btnScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				tween(btn, 0.2, { BackgroundTransparency = 0.1 }, Enum.EasingStyle.Quad)
+				tween(sheen, 0.2, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 			end
 		end)
-		return btn
+
+		return btn, btnScale, btnStroke
 	end
 
 	local redCloseButton = circleButton("Close", -14, Color3.fromRGB(255, 95, 86))
 	local yellowMinimizeButton = circleButton("Minimize", -36, Color3.fromRGB(255, 189, 46))
-	local greenMaximizeButton = circleButton("Maximize", -58, Color3.fromRGB(39, 201, 63))
+	local greenMaximizeButton, greenMaximizeScale, greenMaximizeStroke =
+		circleButton("Maximize", -58, Color3.fromRGB(39, 201, 63))
 	greenMaximizeButton.Visible = false
+	greenMaximizeScale.Scale = 0.01
 
 	-- Sidebar
 	local sidebar = create("Frame", {
@@ -2302,7 +2390,11 @@ function Library:CreateWindow(config)
 		_opener = opener,
 		_openerScale = openerScale,
 		_showOpener = showOpener,
+		_topDivider = topDivider,
+		_sidebarDivider = sidebarDivider,
 		_maximizeButton = greenMaximizeButton,
+		_maximizeScale = greenMaximizeScale,
+		_maximizeStroke = greenMaximizeStroke,
 		_pageBlurEnabled = pageBlurEnabled,
 		_pageFrosts = {},
 		_tabs = {},
