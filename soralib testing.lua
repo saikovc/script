@@ -1,5 +1,5 @@
 --[[
-	Sora Library v1.0.1
+	Sora Library v1.0.2
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
 
@@ -83,7 +83,7 @@ for k, v in pairs(Themes.Dark) do
 end
 
 local Library = {
-	Version = "1.0.1",
+	Version = "1.0.2",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -492,6 +492,9 @@ end
 
 local function finishElement(element, instance)
 	element.Instance = instance
+	if instance and instance:IsA("GuiObject") then
+		instance.Visible = true
+	end
 
 	function element:SetVisible(visible)
 		instance.Visible = visible and true or false
@@ -530,6 +533,8 @@ function Tab:_card(height, clickable)
 	card.BackgroundTransparency = CARD_IDLE
 	card.BorderSizePixel = 0
 	card.LayoutOrder = self:_nextOrder()
+	card.ZIndex = 2
+	card.Visible = true
 	if clickable then
 		card.Text = ""
 		card.AutoButtonColor = false
@@ -555,6 +560,7 @@ function Tab:AddSection(first)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Bottom,
 		LayoutOrder = self:_nextOrder(),
+		ZIndex = 2,
 		Parent = self._page,
 	}, {
 		create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }),
@@ -583,6 +589,7 @@ function Tab:AddLabel(first)
 		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = self:_nextOrder(),
+		ZIndex = 2,
 		Parent = self._page,
 	}, {
 		create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }),
@@ -611,6 +618,7 @@ function Tab:AddDivider()
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 9),
 		LayoutOrder = self:_nextOrder(),
+		ZIndex = 2,
 		Parent = self._page,
 	}, { line })
 	return finishElement({}, holder)
@@ -1747,7 +1755,7 @@ function Window:AddTab(first)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 1, 0),
 		CanvasSize = UDim2.new(0, 0, 0, 0),
-		ScrollBarThickness = 2,
+		ScrollBarThickness = 0,
 		ScrollBarImageColor3 = Theme.Stroke,
 		ScrollBarImageTransparency = 0.7,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -1766,32 +1774,38 @@ function Window:AddTab(first)
 	bindTheme(page, "ScrollBarImageColor3", "Stroke")
 
 	local scale = self._scale
-	local updatingCanvas = false
+	local canvasQueued = false
+	local lastUpdateClock = 0
 	local lastCanvasHeight = -1
 
-	local function updateCanvas()
-		if updatingCanvas then
+	local function applyCanvasNow()
+		canvasQueued = false
+		if not page or not page.Parent or not layout or not layout.Parent then
 			return
 		end
 		local factor = scale.Scale
 		if factor < 0.2 then
 			return
 		end
-
-		updatingCanvas = true
-		local ok, err = pcall(function()
-			local targetHeight = math.ceil(layout.AbsoluteContentSize.Y / factor) + 24
-			if math.abs(targetHeight - lastCanvasHeight) > 1 then
-				lastCanvasHeight = targetHeight
-				page.CanvasSize = UDim2.new(0, 0, 0, targetHeight)
-			end
-		end)
-		updatingCanvas = false
-
-		if not ok then
-			warn("[SoraLibrary] updateCanvas error: " .. tostring(err))
+		local targetHeight = math.ceil(layout.AbsoluteContentSize.Y / factor) + 28
+		if math.abs(targetHeight - lastCanvasHeight) >= 3 then
+			lastCanvasHeight = targetHeight
+			lastUpdateClock = os.clock()
+			page.CanvasSize = UDim2.new(0, 0, 0, targetHeight)
 		end
 	end
+
+	local function updateCanvas()
+		if canvasQueued then
+			return
+		end
+		if os.clock() - lastUpdateClock < 0.08 then
+			return
+		end
+		canvasQueued = true
+		task.defer(applyCanvasNow)
+	end
+
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateCanvas)
 
 	local tab = setmetatable({
@@ -1976,7 +1990,6 @@ function Window:SetMinimized(minimized)
 	local greenScale = self._maximizeScale
 	local greenStroke = self._maximizeStroke
 
-	-- Animated show/hide for the green maximize button
 	if greenBtn and greenScale then
 		if minimized then
 			greenBtn.Visible = true
@@ -2016,7 +2029,6 @@ function Window:SetMinimized(minimized)
 		end
 	end
 
-	-- Smoothly fade content divider & collapse/expand body height
 	if self._topDivider then
 		tween(self._topDivider, 0.3, { BackgroundTransparency = minimized and 1 or 0.92 }, Enum.EasingStyle.Quad)
 	end
