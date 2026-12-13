@@ -2,7 +2,7 @@
 	Sora Library v1.0.9
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-
+print("loaded 1.0.9")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
