@@ -2727,7 +2727,7 @@ function Library:CreateWindow(config)
 		ZIndex = 15,
 		Parent = main,
 	}, {
-		create("UISizeConstraint", { MaxSize = UDim2.new(320, 220) }),
+		create("UISizeConstraint", { MaxSize = Vector2.new(320, 220) }),
 		create("UIListLayout", {
 			Padding = UDim.new(0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
