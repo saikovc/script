@@ -1,6 +1,212 @@
 --[[
-	Sora Library v1.0.3
+	Sora Library v1.0.5
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
+    Usage example: ------------------
+    local SoraLibrary = loadstring(game:HttpGet("https://raw.githubusercontent.com/saikovc/script/refs/heads/main/soralib%20testing.lua"))()
+
+local window = SoraLibrary:CreateWindow({
+	Title = "Sora UI",
+	SubTitle = "Full Showcase",
+	Theme = "Dark", -- Dark, Midnight, Nord, Rose, Emerald, Amber
+	ToggleKey = Enum.KeyCode.RightShift,
+	PageBlur = true,
+	ShowOpenButton = true,
+})
+
+-- ==========================================
+-- TAB 1: Main
+-- ==========================================
+local mainTab = window:AddTab("Main")
+
+mainTab:AddSection("Player Controls")
+mainTab:AddLabel("Adjust movement and test core interactive elements below.")
+mainTab:AddParagraph({
+	Title = "Welcome to Sora Library",
+	Content = "Supports mouse and touch dragging, built-in themes, scoped page glass, and traffic-light window controls.",
+})
+
+local speedSlider = mainTab:AddSlider({
+	Name = "Walk Speed",
+	Description = "Sets your character's movement speed",
+	Min = 16,
+	Max = 100,
+	Default = 16,
+	Increment = 1,
+	Suffix = " st/s",
+	Flag = "WalkSpeed",
+	Callback = function(value)
+		local character = game.Players.LocalPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.WalkSpeed = value
+		end
+	end,
+})
+
+mainTab:AddToggle({
+	Name = "Auto Sprint",
+	Description = "Boosts speed when toggled on",
+	Default = false,
+	Flag = "AutoSprint",
+	Callback = function(enabled)
+		speedSlider:Set(enabled and 32 or 16)
+	end,
+})
+
+mainTab:AddDropdown({
+	Name = "Target Zone",
+	Options = { "Spawn", "Arena", "SafeZone", "Lobby" },
+	Default = "Spawn",
+	Multi = false,
+	Flag = "TargetZone",
+	Callback = function(selected)
+		window:Notify({
+			Title = "Zone Selected",
+			Content = "Chosen zone: " .. tostring(selected),
+			Duration = 2.5,
+		})
+	end,
+})
+
+mainTab:AddDivider()
+
+mainTab:AddButton({
+	Name = "Reset Walk Speed",
+	Description = "Restores Walk Speed back to default (16)",
+	Callback = function()
+		speedSlider:Set(16)
+		window:Notify({
+			Title = "Reset Complete",
+			Content = "Walk Speed reset to 16.",
+			Duration = 2.5,
+		})
+	end,
+})
+
+-- ==========================================
+-- TAB 2: Features
+-- ==========================================
+local featuresTab = window:AddTab("Features")
+
+featuresTab:AddSection("Inputs & Keybinds")
+
+featuresTab:AddInput({
+	Name = "Custom Tag",
+	Description = "Enter a label or note",
+	Default = "SoraPlayer",
+	Placeholder = "Type here...",
+	Numeric = false,
+	Flag = "CustomTag",
+	Callback = function(text, enterPressed)
+		if enterPressed then
+			window:Notify({
+				Title = "Tag Saved",
+				Content = "Saved tag: " .. text,
+				Duration = 2.5,
+			})
+		end
+	end,
+})
+
+featuresTab:AddInput({
+	Name = "Jump Power Input",
+	Description = "Numbers only",
+	Default = "50",
+	Placeholder = "Enter number",
+	Numeric = true,
+	Flag = "JumpPowerInput",
+	Callback = function(numText)
+		local num = tonumber(numText)
+		local character = game.Players.LocalPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if num and humanoid then
+			humanoid.UseJumpPower = true
+			humanoid.JumpPower = num
+		end
+	end,
+})
+
+featuresTab:AddKeybind({
+	Name = "Quick Notify Bind",
+	Description = "Press key to trigger a notification (Backspace clears)",
+	Default = Enum.KeyCode.F,
+	Flag = "QuickNotifyKey",
+	Callback = function(key)
+		window:Notify({
+			Title = "Keybind Triggered",
+			Content = "Pressed " .. key.Name,
+			Duration = 2.5,
+		})
+	end,
+	ChangedCallback = function(newKey)
+		window:Notify({
+			Title = "Keybind Updated",
+			Content = "New key: " .. (newKey and newKey.Name or "None"),
+			Duration = 2.5,
+		})
+	end,
+})
+
+featuresTab:AddDropdown({
+	Name = "Active Modules",
+	Options = { "Speed", "Jump", "Radar", "Trail" },
+	Default = { "Speed" },
+	Multi = true,
+	Flag = "ActiveModules",
+	Callback = function(selectedList)
+		print("Selected modules:", table.concat(selectedList, ", "))
+	end,
+})
+
+featuresTab:AddButton({
+	Name = "Jump to Settings Tab",
+	Description = "Switches directly to the third tab",
+	Callback = function()
+		window:SelectTab("Settings")
+	end,
+})
+
+-- ==========================================
+-- TAB 3: Settings
+-- ==========================================
+local settingsTab = window:AddTab("Settings")
+
+settingsTab:AddSection("Appearance & Cleanup")
+
+settingsTab:AddThemePicker({
+	Name = "UI Theme",
+	Default = "Dark",
+	Flag = "SelectedTheme",
+	Callback = function(themeName)
+		window:Notify({
+			Title = "Theme Changed",
+			Content = "Switched to " .. tostring(themeName) .. " theme.",
+			Duration = 2.5,
+		})
+	end,
+})
+
+settingsTab:AddButton({
+	Name = "Test Notification",
+	Description = "Displays a sample notification banner",
+	Callback = function()
+		window:Notify({
+			Title = "Sora Library",
+			Content = "All controls and themes are working!",
+			Duration = 3.5,
+		})
+	end,
+})
+
+settingsTab:AddDivider()
+
+settingsTab:AddDestroyButton({
+	Name = "Destroy UI",
+	Description = "Removes Sora Library windows, opener, and notifications",
+	Callback = function()
+		print("Destroying Sora UI...")
+	end,
+})
 ]]
 
 local Players = game:GetService("Players")
@@ -75,6 +281,72 @@ local Themes = {
 		Accent = Color3.fromRGB(251, 191, 36),
 		AccentText = Color3.fromRGB(28, 22, 10),
 	},
+	Synthwave = {
+		Background = Color3.fromRGB(24, 14, 38),
+		PageGlass = Color3.fromRGB(36, 21, 56),
+		Surface = Color3.fromRGB(245, 225, 255),
+		Stroke = Color3.fromRGB(255, 85, 200),
+		Text = Color3.fromRGB(248, 238, 255),
+		SubText = Color3.fromRGB(176, 145, 212),
+		Muted = Color3.fromRGB(68, 40, 102),
+		Accent = Color3.fromRGB(56, 232, 255),
+		AccentText = Color3.fromRGB(18, 14, 30),
+	},
+	Dracula = {
+		Background = Color3.fromRGB(40, 42, 54),
+		PageGlass = Color3.fromRGB(52, 55, 70),
+		Surface = Color3.fromRGB(248, 248, 242),
+		Stroke = Color3.fromRGB(189, 147, 249),
+		Text = Color3.fromRGB(248, 248, 242),
+		SubText = Color3.fromRGB(148, 156, 188),
+		Muted = Color3.fromRGB(68, 71, 90),
+		Accent = Color3.fromRGB(189, 147, 249),
+		AccentText = Color3.fromRGB(30, 31, 41),
+	},
+	Catppuccin = {
+		Background = Color3.fromRGB(30, 30, 46),
+		PageGlass = Color3.fromRGB(40, 40, 60),
+		Surface = Color3.fromRGB(205, 214, 244),
+		Stroke = Color3.fromRGB(203, 166, 247),
+		Text = Color3.fromRGB(205, 214, 244),
+		SubText = Color3.fromRGB(147, 153, 178),
+		Muted = Color3.fromRGB(69, 71, 90),
+		Accent = Color3.fromRGB(203, 166, 247),
+		AccentText = Color3.fromRGB(24, 24, 37),
+	},
+	TokyoNight = {
+		Background = Color3.fromRGB(22, 22, 30),
+		PageGlass = Color3.fromRGB(30, 32, 44),
+		Surface = Color3.fromRGB(192, 202, 245),
+		Stroke = Color3.fromRGB(122, 162, 247),
+		Text = Color3.fromRGB(192, 202, 245),
+		SubText = Color3.fromRGB(120, 128, 168),
+		Muted = Color3.fromRGB(50, 56, 82),
+		Accent = Color3.fromRGB(122, 162, 247),
+		AccentText = Color3.fromRGB(18, 20, 28),
+	},
+	Sunset = {
+		Background = Color3.fromRGB(36, 18, 22),
+		PageGlass = Color3.fromRGB(52, 26, 30),
+		Surface = Color3.fromRGB(255, 232, 214),
+		Stroke = Color3.fromRGB(255, 126, 95),
+		Text = Color3.fromRGB(255, 240, 232),
+		SubText = Color3.fromRGB(198, 148, 134),
+		Muted = Color3.fromRGB(88, 46, 44),
+		Accent = Color3.fromRGB(255, 126, 95),
+		AccentText = Color3.fromRGB(32, 14, 12),
+	},
+	Ocean = {
+		Background = Color3.fromRGB(12, 26, 36),
+		PageGlass = Color3.fromRGB(18, 38, 52),
+		Surface = Color3.fromRGB(214, 244, 255),
+		Stroke = Color3.fromRGB(34, 211, 238),
+		Text = Color3.fromRGB(228, 248, 255),
+		SubText = Color3.fromRGB(126, 174, 194),
+		Muted = Color3.fromRGB(34, 68, 86),
+		Accent = Color3.fromRGB(34, 211, 238),
+		AccentText = Color3.fromRGB(10, 24, 32),
+	},
 }
 
 local Theme = {}
@@ -83,7 +355,7 @@ for k, v in pairs(Themes.Dark) do
 end
 
 local Library = {
-	Version = "1.0.3",
+	Version = "1.0.5",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -104,11 +376,11 @@ local TAB_PADDING = 8
 local ROW_HEIGHT = 42
 local ROW_HEIGHT_WITH_DESCRIPTION = 58
 
-local CARD_IDLE = 0.82
-local CARD_HOVER = 0.72
-local CARD_PRESS = 0.62
-local STROKE_IDLE = 0.65
-local STROKE_HOVER = 0.3
+local CARD_IDLE = 0.88
+local CARD_HOVER = 0.8
+local CARD_PRESS = 0.72
+local STROKE_IDLE = 0.78
+local STROKE_HOVER = 0.35
 
 local MouseMovement = Enum.UserInputType.MouseMovement
 local MouseButton1 = Enum.UserInputType.MouseButton1
@@ -430,7 +702,6 @@ local function drawChevron(parent, rotation)
 		Size = UDim2.fromOffset(12, 12),
 		BackgroundTransparency = 1,
 		Rotation = rotation or 0,
-		ZIndex = 4,
 		Parent = parent,
 	})
 	for _, side in ipairs({ -1, 1 }) do
@@ -440,7 +711,6 @@ local function drawChevron(parent, rotation)
 			Size = UDim2.fromOffset(7, 2),
 			Rotation = -45 * side,
 			BackgroundColor3 = Theme.SubText,
-			ZIndex = 4,
 			Parent = holder,
 		}, { pill() })
 		bindTheme(seg, "BackgroundColor3", "SubText")
@@ -464,7 +734,6 @@ local function addHeader(parent, name, description, rowHeight, widthScale, width
 		TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 4,
 		Parent = parent,
 	})
 	bindTheme(title, "TextColor3", "Text")
@@ -481,7 +750,6 @@ local function addHeader(parent, name, description, rowHeight, widthScale, width
 			TextSize = 12,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			ZIndex = 4,
 			Parent = parent,
 		})
 		bindTheme(desc, "TextColor3", "SubText")
@@ -494,14 +762,20 @@ local function rowHeightFor(config)
 	return config.Description and ROW_HEIGHT_WITH_DESCRIPTION or ROW_HEIGHT
 end
 
-local function finishElement(element, instance)
+local function finishElement(element, instance, searchText, isSearchBar)
 	element.Instance = instance
-	if instance and instance:IsA("GuiObject") then
-		instance.Visible = true
+
+	if not isSearchBar then
+		element._searchText = string.lower(tostring(searchText or ""))
+		element._visibleByUser = true
 	end
 
 	function element:SetVisible(visible)
-		instance.Visible = visible and true or false
+		local flag = visible and true or false
+		if not isSearchBar then
+			element._visibleByUser = flag
+		end
+		instance.Visible = flag
 	end
 
 	function element:Destroy()
@@ -529,6 +803,41 @@ function Tab:_nextOrder()
 	return self._order
 end
 
+function Tab:_registerSearchable(element, keywords)
+	if not self._searchable then
+		self._searchable = {}
+	end
+	table.insert(self._searchable, {
+		Element = element,
+		Keywords = string.lower(tostring(keywords or "")),
+	})
+end
+
+function Tab:ApplySearch(query)
+	local term = string.lower(string.match(tostring(query or ""), "^%s*(.-)%s*$") or "")
+	if not self._searchable then
+		return
+	end
+
+	for _, entry in ipairs(self._searchable) do
+		local elem = entry.Element
+		if elem and elem.Instance and elem.Instance.Parent then
+			if not elem._visibleByUser then
+				elem.Instance.Visible = false
+			elseif term == "" then
+				elem.Instance.Visible = true
+			else
+				local match = string.find(entry.Keywords, term, 1, true) ~= nil
+				elem.Instance.Visible = match
+			end
+		end
+	end
+
+	if self._updateCanvas then
+		self._updateCanvas()
+	end
+end
+
 function Tab:_card(height, clickable)
 	local card = Instance.new(clickable and "TextButton" or "Frame")
 	card.Name = "Element"
@@ -537,38 +846,103 @@ function Tab:_card(height, clickable)
 	card.BackgroundTransparency = CARD_IDLE
 	card.BorderSizePixel = 0
 	card.LayoutOrder = self:_nextOrder()
-	card.ZIndex = 3
-	card.Visible = true
 	if clickable then
 		card.Text = ""
 		card.AutoButtonColor = false
-		card.Active = true
 	end
 	corner(8).Parent = card
 	bindTheme(card, "BackgroundColor3", "Surface")
 	local stroke = border(STROKE_IDLE, "Stroke")
 	stroke.Parent = card
 	card.Parent = self._page
-	if self._updateCanvas then
-		self._updateCanvas()
-	end
 	return card, stroke
+end
+
+function Tab:AddSearch(first)
+	local config = resolveConfig(first)
+	local placeholder = tostring(config.Placeholder or config.Name or "Search buttons & options...")
+	local card, stroke = self:_card(ROW_HEIGHT, false)
+
+	local searchBox = create("TextBox", {
+		Name = "SearchInput",
+		Position = UDim2.new(0, 12, 0, 0),
+		Size = UDim2.new(1, -48, 1, 0),
+		BackgroundTransparency = 1,
+		ClearTextOnFocus = false,
+		FontFace = Fonts.Regular,
+		PlaceholderColor3 = Theme.SubText,
+		PlaceholderText = placeholder,
+		Text = config.Default and tostring(config.Default) or "",
+		TextColor3 = Theme.Text,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = card,
+	})
+	bindTheme(searchBox, "TextColor3", "Text")
+	bindTheme(searchBox, "PlaceholderColor3", "SubText")
+
+	local clearBtn = create("TextButton", {
+		Name = "ClearSearch",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(24, 24),
+		BackgroundColor3 = Theme.Surface,
+		BackgroundTransparency = 0.9,
+		FontFace = Fonts.Bold,
+		Text = "X",
+		TextColor3 = Theme.SubText,
+		TextSize = 11,
+		AutoButtonColor = false,
+		Visible = false,
+		Parent = card,
+	}, { corner(6) })
+	bindTheme(clearBtn, "BackgroundColor3", "Surface")
+	bindTheme(clearBtn, "TextColor3", "SubText")
+
+	local function syncSearch()
+		local text = searchBox.Text
+		clearBtn.Visible = #text > 0
+		self:ApplySearch(text)
+		safeCall(config.Callback, text)
+	end
+
+	searchBox:GetPropertyChangedSignal("Text"):Connect(syncSearch)
+	clearBtn.Activated:Connect(function()
+		searchBox.Text = ""
+		syncSearch()
+	end)
+
+	attachGlow({ card, searchBox, clearBtn }, card, stroke)
+
+	local element = {}
+	function element:Set(text)
+		searchBox.Text = tostring(text or "")
+		syncSearch()
+	end
+	function element:Get()
+		return searchBox.Text
+	end
+	function element:Clear()
+		element:Set("")
+	end
+
+	return finishElement(element, card, nil, true)
 end
 
 function Tab:AddSection(first)
 	local config = resolveConfig(first)
+	local title = nameOf(config, "Section")
 	local label = create("TextLabel", {
 		Name = "Section",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 26),
 		FontFace = Fonts.Bold,
-		Text = string.upper(nameOf(config, "Section")),
+		Text = string.upper(title),
 		TextColor3 = Theme.SubText,
 		TextSize = 11,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Bottom,
 		LayoutOrder = self:_nextOrder(),
-		ZIndex = 3,
 		Parent = self._page,
 	}, {
 		create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }),
@@ -579,25 +953,27 @@ function Tab:AddSection(first)
 	function element:Set(text)
 		label.Text = string.upper(tostring(text))
 	end
-	return finishElement(element, label)
+	local finished = finishElement(element, label, title)
+	self:_registerSearchable(finished, title)
+	return finished
 end
 
 function Tab:AddLabel(first)
 	local config = resolveConfig(first)
+	local text = nameOf(config, "Label")
 	local label = create("TextLabel", {
 		Name = "Label",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		FontFace = Fonts.Regular,
-		Text = nameOf(config, "Label"),
+		Text = text,
 		TextColor3 = Theme.SubText,
 		TextSize = 13,
 		TextWrapped = true,
 		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = self:_nextOrder(),
-		ZIndex = 3,
 		Parent = self._page,
 	}, {
 		create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }),
@@ -605,10 +981,12 @@ function Tab:AddLabel(first)
 	bindTheme(label, "TextColor3", "SubText")
 
 	local element = {}
-	function element:Set(text)
-		label.Text = tostring(text)
+	function element:Set(newText)
+		label.Text = tostring(newText)
 	end
-	return finishElement(element, label)
+	local finished = finishElement(element, label, text)
+	self:_registerSearchable(finished, text)
+	return finished
 end
 
 function Tab:AddDivider()
@@ -617,8 +995,7 @@ function Tab:AddDivider()
 		Position = UDim2.new(0, 0, 0.5, 0),
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Theme.Stroke,
-		BackgroundTransparency = 0.85,
-		ZIndex = 3,
+		BackgroundTransparency = 0.9,
 	})
 	bindTheme(line, "BackgroundColor3", "Stroke")
 
@@ -627,7 +1004,6 @@ function Tab:AddDivider()
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 9),
 		LayoutOrder = self:_nextOrder(),
-		ZIndex = 3,
 		Parent = self._page,
 	}, { line })
 	return finishElement({}, holder)
@@ -651,18 +1027,20 @@ function Tab:AddParagraph(first, second)
 		Parent = card,
 	})
 
+	local pTitle = tostring(config.Title or config.Name or "Paragraph")
+	local pContent = tostring(config.Content or config.Description or "")
+
 	local title = create("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		FontFace = Fonts.Medium,
-		Text = tostring(config.Title or config.Name or "Paragraph"),
+		Text = pTitle,
 		TextColor3 = Theme.Text,
 		TextSize = 14,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 1,
-		ZIndex = 4,
 		Parent = card,
 	})
 	bindTheme(title, "TextColor3", "Text")
@@ -672,14 +1050,13 @@ function Tab:AddParagraph(first, second)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		FontFace = Fonts.Regular,
-		Text = tostring(config.Content or config.Description or ""),
+		Text = pContent,
 		TextColor3 = Theme.SubText,
 		TextSize = 13,
 		TextWrapped = true,
 		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 2,
-		ZIndex = 4,
 		Parent = card,
 	})
 	bindTheme(content, "TextColor3", "SubText")
@@ -696,13 +1073,16 @@ function Tab:AddParagraph(first, second)
 			content.Text = tostring(newConfig.Content)
 		end
 	end
-	return finishElement(element, card)
+	local finished = finishElement(element, card, pTitle .. " " .. pContent)
+	self:_registerSearchable(finished, pTitle .. " " .. pContent)
+	return finished
 end
 
 function Tab:AddButton(first, second)
 	local config = resolveConfig(first, second)
+	local btnName = nameOf(config, "Button")
 	local card, stroke = self:_card(rowHeightFor(config), true)
-	local title = addHeader(card, nameOf(config, "Button"), config.Description, ROW_HEIGHT, 1, -52)
+	local title = addHeader(card, btnName, config.Description, ROW_HEIGHT, 1, -52)
 
 	local arrow = drawChevron(card, -90)
 	arrow.Position = UDim2.new(1, -20, 0.5, 0)
@@ -726,7 +1106,9 @@ function Tab:AddButton(first, second)
 	function element:SetText(text)
 		title.Text = tostring(text)
 	end
-	return finishElement(element, card)
+	local finished = finishElement(element, card, btnName .. " " .. tostring(config.Description or "") .. " button")
+	self:_registerSearchable(finished, btnName .. " " .. tostring(config.Description or "") .. " button")
+	return finished
 end
 
 function Tab:AddDestroyButton(first, second)
@@ -738,8 +1120,9 @@ function Tab:AddDestroyButton(first, second)
 		config.Description = "Completely removes Sora Library and all UI elements"
 	end
 
+	local btnName = nameOf(config, "Destroy UI")
 	local card, stroke = self:_card(rowHeightFor(config), true)
-	local title = addHeader(card, nameOf(config, "Destroy UI"), config.Description, ROW_HEIGHT, 1, -92)
+	local title = addHeader(card, btnName, config.Description, ROW_HEIGHT, 1, -92)
 	title.TextColor3 = Color3.fromRGB(255, 110, 110)
 
 	local pillBadge = create("Frame", {
@@ -748,7 +1131,6 @@ function Tab:AddDestroyButton(first, second)
 		Size = UDim2.fromOffset(64, 24),
 		BackgroundColor3 = Color3.fromRGB(220, 58, 66),
 		BackgroundTransparency = 0.18,
-		ZIndex = 4,
 		Parent = card,
 	}, {
 		corner(6),
@@ -759,7 +1141,6 @@ function Tab:AddDestroyButton(first, second)
 			Text = "DESTROY",
 			TextColor3 = Color3.fromRGB(255, 255, 255),
 			TextSize = 10,
-			ZIndex = 5,
 		}),
 	})
 
@@ -783,16 +1164,19 @@ function Tab:AddDestroyButton(first, second)
 	function element:Fire()
 		destroyAll()
 	end
-	return finishElement(element, card)
+	local finished = finishElement(element, card, btnName .. " " .. tostring(config.Description or "") .. " button")
+	self:_registerSearchable(finished, btnName .. " " .. tostring(config.Description or "") .. " button")
+	return finished
 end
 
 function Tab:AddToggle(first, second)
 	local config = resolveConfig(first, second)
+	local toggleName = nameOf(config, "Toggle")
 	local value = config.Default == true
 	local pressed = false
 
 	local card, stroke = self:_card(rowHeightFor(config), true)
-	addHeader(card, nameOf(config, "Toggle"), config.Description, ROW_HEIGHT, 1, -76)
+	addHeader(card, toggleName, config.Description, ROW_HEIGHT, 1, -76)
 
 	local track = create("Frame", {
 		Name = "Switch",
@@ -800,7 +1184,6 @@ function Tab:AddToggle(first, second)
 		Position = UDim2.new(1, -12, 0.5, 0),
 		Size = UDim2.fromOffset(38, 22),
 		BackgroundColor3 = Theme.Muted,
-		ZIndex = 4,
 		Parent = card,
 	}, { pill() })
 
@@ -809,7 +1192,6 @@ function Tab:AddToggle(first, second)
 		Position = UDim2.new(0, 3, 0.5, 0),
 		Size = UDim2.fromOffset(16, 16),
 		BackgroundColor3 = Theme.SubText,
-		ZIndex = 5,
 		Parent = track,
 	}, { pill() })
 
@@ -857,11 +1239,14 @@ function Tab:AddToggle(first, second)
 
 	setFlag(config, value)
 	render(true)
-	return finishElement(element, card)
+	local finished = finishElement(element, card, toggleName .. " " .. tostring(config.Description or "") .. " toggle")
+	self:_registerSearchable(finished, toggleName .. " " .. tostring(config.Description or "") .. " toggle")
+	return finished
 end
 
 function Tab:AddSlider(first, second)
 	local config = resolveConfig(first, second)
+	local sliderName = nameOf(config, "Slider")
 	local minimum = tonumber(config.Min) or 0
 	local maximum = tonumber(config.Max) or 100
 	if maximum <= minimum then
@@ -877,7 +1262,7 @@ function Tab:AddSlider(first, second)
 	local hasDescription = config.Description ~= nil
 
 	local card, stroke = self:_card(hasDescription and 74 or 58, false)
-	addHeader(card, nameOf(config, "Slider"), config.Description, 36, 1, -100)
+	addHeader(card, sliderName, config.Description, 36, 1, -100)
 
 	local valueLabel = create("TextLabel", {
 		Name = "Value",
@@ -890,7 +1275,6 @@ function Tab:AddSlider(first, second)
 		TextColor3 = Theme.SubText,
 		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		ZIndex = 4,
 		Parent = card,
 	})
 	bindTheme(valueLabel, "TextColor3", "SubText")
@@ -903,7 +1287,6 @@ function Tab:AddSlider(first, second)
 		BackgroundTransparency = 1,
 		Text = "",
 		AutoButtonColor = false,
-		ZIndex = 4,
 		Parent = card,
 	})
 
@@ -913,7 +1296,6 @@ function Tab:AddSlider(first, second)
 		Size = UDim2.new(1, 0, 0, 4),
 		BackgroundColor3 = Theme.Muted,
 		BackgroundTransparency = 0.3,
-		ZIndex = 4,
 		Parent = hitArea,
 	}, { pill() })
 	bindTheme(rail, "BackgroundColor3", "Muted")
@@ -921,7 +1303,6 @@ function Tab:AddSlider(first, second)
 	local fill = create("Frame", {
 		Size = UDim2.new(0, 0, 1, 0),
 		BackgroundColor3 = Theme.Accent,
-		ZIndex = 5,
 		Parent = rail,
 	}, { pill() })
 	bindTheme(fill, "BackgroundColor3", "Accent")
@@ -931,7 +1312,6 @@ function Tab:AddSlider(first, second)
 		Position = UDim2.new(0, 0, 0.5, 0),
 		Size = UDim2.fromOffset(12, 12),
 		BackgroundColor3 = Theme.Accent,
-		ZIndex = 6,
 		Parent = rail,
 	}, { pill() })
 	bindTheme(knob, "BackgroundColor3", "Accent")
@@ -1014,11 +1394,14 @@ function Tab:AddSlider(first, second)
 	end)
 
 	element:Set(config.Default ~= nil and config.Default or minimum, true, true)
-	return finishElement(element, card)
+	local finished = finishElement(element, card, sliderName .. " " .. tostring(config.Description or "") .. " slider")
+	self:_registerSearchable(finished, sliderName .. " " .. tostring(config.Description or "") .. " slider")
+	return finished
 end
 
 function Tab:AddDropdown(first, second)
 	local config = resolveConfig(first, second)
+	local ddName = nameOf(config, "Dropdown")
 	local multi = config.Multi == true
 	local OPTION_HEIGHT = 30
 	local OPTION_GAP = 4
@@ -1038,10 +1421,9 @@ function Tab:AddDropdown(first, second)
 		Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
 		Text = "",
 		AutoButtonColor = false,
-		ZIndex = 4,
 		Parent = card,
 	})
-	addHeader(header, nameOf(config, "Dropdown"), nil, ROW_HEIGHT, 0.5, -14)
+	addHeader(header, ddName, nil, ROW_HEIGHT, 0.5, -14)
 
 	local valueLabel = create("TextLabel", {
 		Name = "Value",
@@ -1055,7 +1437,6 @@ function Tab:AddDropdown(first, second)
 		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 4,
 		Parent = header,
 	})
 	bindTheme(valueLabel, "TextColor3", "SubText")
@@ -1069,11 +1450,10 @@ function Tab:AddDropdown(first, second)
 		Position = UDim2.new(0, 8, 0, ROW_HEIGHT),
 		Size = UDim2.new(1, -16, 0, 0),
 		CanvasSize = UDim2.new(0, 0, 0, 0),
-		ScrollBarThickness = 0,
+		ScrollBarThickness = 2,
 		ScrollBarImageColor3 = Theme.Stroke,
 		ScrollBarImageTransparency = 0.6,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ZIndex = 4,
 		Parent = card,
 	}, {
 		create("UIListLayout", { Padding = UDim.new(0, OPTION_GAP), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -1177,7 +1557,6 @@ function Tab:AddDropdown(first, second)
 				Text = "",
 				AutoButtonColor = false,
 				LayoutOrder = index,
-				ZIndex = 5,
 				Parent = list,
 			}, { corner(6) })
 			bindTheme(button, "BackgroundColor3", "Surface")
@@ -1192,7 +1571,6 @@ function Tab:AddDropdown(first, second)
 				TextSize = 13,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
-				ZIndex = 6,
 				Parent = button,
 			})
 
@@ -1202,7 +1580,6 @@ function Tab:AddDropdown(first, second)
 				Size = UDim2.fromOffset(6, 6),
 				BackgroundColor3 = Theme.Accent,
 				BackgroundTransparency = 1,
-				ZIndex = 6,
 				Parent = button,
 			}, { pill() })
 			bindTheme(dot, "BackgroundColor3", "Accent")
@@ -1294,7 +1671,10 @@ function Tab:AddDropdown(first, second)
 	element.Value = currentValue()
 	list.Size = UDim2.new(1, -16, 0, listHeight())
 
-	return finishElement(element, card)
+	local optionWords = table.concat(options, " ")
+	local finished = finishElement(element, card, ddName .. " " .. optionWords .. " dropdown")
+	self:_registerSearchable(finished, ddName .. " " .. optionWords .. " dropdown")
+	return finished
 end
 
 function Tab:AddThemePicker(first, second)
@@ -1324,8 +1704,9 @@ end
 
 function Tab:AddInput(first, second)
 	local config = resolveConfig(first, second)
+	local inputName = nameOf(config, "Input")
 	local card, stroke = self:_card(rowHeightFor(config), false)
-	addHeader(card, nameOf(config, "Input"), config.Description, ROW_HEIGHT, 0.55, -22)
+	addHeader(card, inputName, config.Description, ROW_HEIGHT, 0.55, -22)
 
 	local boxStroke = border(0.88, "Stroke")
 	local box = create("TextBox", {
@@ -1344,7 +1725,6 @@ function Tab:AddInput(first, second)
 		TextColor3 = Theme.Text,
 		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 4,
 		Parent = card,
 	}, {
 		corner(6),
@@ -1393,16 +1773,19 @@ function Tab:AddInput(first, second)
 
 	attachGlow({ card, box }, card, stroke)
 	setFlag(config, box.Text)
-	return finishElement(element, card)
+	local finished = finishElement(element, card, inputName .. " " .. tostring(config.Description or "") .. " input")
+	self:_registerSearchable(finished, inputName .. " " .. tostring(config.Description or "") .. " input")
+	return finished
 end
 
 function Tab:AddKeybind(first, second)
 	local config = resolveConfig(first, second)
+	local kbName = nameOf(config, "Keybind")
 	local key = config.Default
 	local listening = false
 
 	local card, stroke = self:_card(rowHeightFor(config), true)
-	addHeader(card, nameOf(config, "Keybind"), config.Description, ROW_HEIGHT, 1, -116)
+	addHeader(card, kbName, config.Description, ROW_HEIGHT, 1, -116)
 
 	local badge = create("TextLabel", {
 		Name = "Key",
@@ -1416,7 +1799,6 @@ function Tab:AddKeybind(first, second)
 		Text = "",
 		TextColor3 = Theme.Text,
 		TextSize = 12,
-		ZIndex = 4,
 		Parent = card,
 	}, {
 		corner(6),
@@ -1487,7 +1869,9 @@ function Tab:AddKeybind(first, second)
 	attachGlow({ card }, card, stroke)
 	setFlag(config, key)
 	render()
-	return finishElement(element, card)
+	local finished = finishElement(element, card, kbName .. " " .. tostring(config.Description or "") .. " keybind")
+	self:_registerSearchable(finished, kbName .. " " .. tostring(config.Description or "") .. " keybind")
+	return finished
 end
 
 ----------------------------------------------------------------------
@@ -1718,7 +2102,6 @@ function Window:AddTab(first)
 		Text = "",
 		AutoButtonColor = false,
 		LayoutOrder = index,
-		ZIndex = 3,
 		Parent = self._tabList,
 	})
 
@@ -1736,7 +2119,6 @@ function Window:AddTab(first)
 			BackgroundTransparency = 1,
 			Image = tostring(image),
 			ImageColor3 = Theme.SubText,
-			ZIndex = 4,
 			Parent = button,
 		})
 		textX = 35
@@ -1752,7 +2134,6 @@ function Window:AddTab(first)
 		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 4,
 		Parent = button,
 	})
 
@@ -1761,41 +2142,18 @@ function Window:AddTab(first)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
 
-	-- Scoped page frost layer (does not blur the entire screen)
-	local pageFrost = create("Frame", {
-		Name = "PageFrost",
-		Size = UDim2.new(1, 0, 1, 0),
-		BackgroundColor3 = Theme.PageGlass,
-		BackgroundTransparency = self._pageBlurEnabled and 0.62 or 1,
-		ZIndex = 0,
-	}, {
-		corner(10),
-		create("UIGradient", {
-			Rotation = 35,
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.15),
-				NumberSequenceKeypoint.new(0.5, 0.45),
-				NumberSequenceKeypoint.new(1, 0.2),
-			}),
-		}),
-	})
-	bindTheme(pageFrost, "BackgroundColor3", "PageGlass")
-
 	local page = create("ScrollingFrame", {
 		Name = name,
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 1, 0),
 		CanvasSize = UDim2.new(0, 0, 0, 0),
-		ScrollBarThickness = 0,
+		ScrollBarThickness = 2,
 		ScrollBarImageColor3 = Theme.Stroke,
 		ScrollBarImageTransparency = 0.7,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ClipsDescendants = true,
 		Visible = false,
-		ZIndex = 2,
 		Parent = self._pages,
 	}, {
-		pageFrost,
 		layout,
 		create("UIPadding", {
 			PaddingTop = UDim.new(0, 12),
@@ -1829,7 +2187,6 @@ function Window:AddTab(first)
 	end
 
 	local function updateCanvas()
-		applyCanvasNow()
 		if canvasQueued then
 			return
 		end
@@ -1851,14 +2208,13 @@ function Window:AddTab(first)
 		_label = label,
 		_icon = icon,
 		_page = page,
-		_frost = pageFrost,
 		_order = 0,
 		_hover = false,
+		_searchable = {},
 		_updateCanvas = updateCanvas,
 	}, Tab)
 
 	table.insert(self._tabs, tab)
-	table.insert(self._pageFrosts, pageFrost)
 	self._tabScroll.CanvasSize = UDim2.new(0, 0, 0, offsetY + TAB_HEIGHT + TAB_PADDING)
 
 	button.InputBegan:Connect(function(input)
@@ -2124,7 +2480,6 @@ function Library:CreateWindow(config)
 		toggleKey = Enum.KeyCode.RightShift
 	end
 
-	local pageBlurEnabled = config.PageBlur ~= false and config.Blur ~= false
 	local guiParent = getSafeGuiParent(config.Parent)
 
 	local gui = create("ScreenGui", {
@@ -2181,7 +2536,7 @@ function Library:CreateWindow(config)
 		Name = "Main",
 		Size = UDim2.new(1, 0, 1, 0),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = tonumber(config.Transparency) or 0.2,
+		BackgroundTransparency = tonumber(config.Transparency) or 0.14,
 		ClipsDescendants = true,
 		Active = true,
 		ZIndex = 1,
@@ -2225,7 +2580,6 @@ function Library:CreateWindow(config)
 		Size = UDim2.new(1, 0, 0, TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
 		Active = true,
-		ZIndex = 3,
 		Parent = main,
 	}, { topDivider })
 
@@ -2255,7 +2609,6 @@ function Library:CreateWindow(config)
 		TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 4,
 		Parent = topBar,
 	})
 	bindTheme(titleLabel, "TextColor3", "Text")
@@ -2275,7 +2628,6 @@ function Library:CreateWindow(config)
 			Size = UDim2.fromOffset(6, 6),
 			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 			BackgroundTransparency = 1,
-			ZIndex = 5,
 		}, { pill() })
 
 		local btn = create("TextButton", {
@@ -2287,7 +2639,6 @@ function Library:CreateWindow(config)
 			BackgroundTransparency = 0.1,
 			Text = "",
 			AutoButtonColor = false,
-			ZIndex = 4,
 			Parent = topBar,
 		}, {
 			pill(),
@@ -2330,7 +2681,6 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(0, 0, 0, TOPBAR_HEIGHT),
 		Size = UDim2.new(0, 150, 1, -TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
-		ZIndex = 2,
 		Parent = main,
 	})
 
@@ -2341,7 +2691,6 @@ function Library:CreateWindow(config)
 		CanvasSize = UDim2.new(0, 0, 0, 0),
 		ScrollBarThickness = 0,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ZIndex = 2,
 		Parent = sidebar,
 	})
 
@@ -2350,7 +2699,6 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(0, 0, 0.5, 0),
 		Size = UDim2.fromOffset(3, 14),
 		BackgroundColor3 = Theme.Accent,
-		ZIndex = 2,
 	}, { pill() })
 	bindTheme(accentBar, "BackgroundColor3", "Accent")
 
@@ -2359,7 +2707,7 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(0, TAB_PADDING, 0, TAB_PADDING),
 		Size = UDim2.new(1, -TAB_PADDING * 2, 0, TAB_HEIGHT),
 		BackgroundColor3 = Theme.Surface,
-		BackgroundTransparency = 0.88,
+		BackgroundTransparency = 0.91,
 		Visible = false,
 		ZIndex = 1,
 		Parent = tabScroll,
@@ -2374,7 +2722,7 @@ function Library:CreateWindow(config)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		ZIndex = 3,
+		ZIndex = 2,
 		Parent = tabScroll,
 	}, {
 		create("UIPadding", {
@@ -2392,7 +2740,6 @@ function Library:CreateWindow(config)
 		Size = UDim2.new(0, 1, 1, -TOPBAR_HEIGHT),
 		BackgroundColor3 = Theme.Stroke,
 		BackgroundTransparency = 0.92,
-		ZIndex = 2,
 		Parent = main,
 	})
 	bindTheme(sidebarDivider, "BackgroundColor3", "Stroke")
@@ -2403,7 +2750,6 @@ function Library:CreateWindow(config)
 		Size = UDim2.new(1, -151, 1, -TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
-		ZIndex = 2,
 		Parent = main,
 	})
 
@@ -2450,8 +2796,6 @@ function Library:CreateWindow(config)
 		_maximizeButton = greenMaximizeButton,
 		_maximizeScale = greenMaximizeScale,
 		_maximizeStroke = greenMaximizeStroke,
-		_pageBlurEnabled = pageBlurEnabled,
-		_pageFrosts = {},
 		_tabs = {},
 		_connections = {},
 		_current = nil,
