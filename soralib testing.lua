@@ -1,5 +1,5 @@
 --[[
-	Sora Library v1.0.2
+	Sora Library v1.0.3
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
 
@@ -83,7 +83,7 @@ for k, v in pairs(Themes.Dark) do
 end
 
 local Library = {
-	Version = "1.0.2",
+	Version = "1.0.3",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -104,11 +104,11 @@ local TAB_PADDING = 8
 local ROW_HEIGHT = 42
 local ROW_HEIGHT_WITH_DESCRIPTION = 58
 
-local CARD_IDLE = 0.95
-local CARD_HOVER = 0.9
-local CARD_PRESS = 0.85
-local STROKE_IDLE = 0.9
-local STROKE_HOVER = 0.45
+local CARD_IDLE = 0.82
+local CARD_HOVER = 0.72
+local CARD_PRESS = 0.62
+local STROKE_IDLE = 0.65
+local STROKE_HOVER = 0.3
 
 local MouseMovement = Enum.UserInputType.MouseMovement
 local MouseButton1 = Enum.UserInputType.MouseButton1
@@ -430,6 +430,7 @@ local function drawChevron(parent, rotation)
 		Size = UDim2.fromOffset(12, 12),
 		BackgroundTransparency = 1,
 		Rotation = rotation or 0,
+		ZIndex = 4,
 		Parent = parent,
 	})
 	for _, side in ipairs({ -1, 1 }) do
@@ -439,6 +440,7 @@ local function drawChevron(parent, rotation)
 			Size = UDim2.fromOffset(7, 2),
 			Rotation = -45 * side,
 			BackgroundColor3 = Theme.SubText,
+			ZIndex = 4,
 			Parent = holder,
 		}, { pill() })
 		bindTheme(seg, "BackgroundColor3", "SubText")
@@ -462,6 +464,7 @@ local function addHeader(parent, name, description, rowHeight, widthScale, width
 		TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 4,
 		Parent = parent,
 	})
 	bindTheme(title, "TextColor3", "Text")
@@ -478,6 +481,7 @@ local function addHeader(parent, name, description, rowHeight, widthScale, width
 			TextSize = 12,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 4,
 			Parent = parent,
 		})
 		bindTheme(desc, "TextColor3", "SubText")
@@ -533,17 +537,21 @@ function Tab:_card(height, clickable)
 	card.BackgroundTransparency = CARD_IDLE
 	card.BorderSizePixel = 0
 	card.LayoutOrder = self:_nextOrder()
-	card.ZIndex = 2
+	card.ZIndex = 3
 	card.Visible = true
 	if clickable then
 		card.Text = ""
 		card.AutoButtonColor = false
+		card.Active = true
 	end
 	corner(8).Parent = card
 	bindTheme(card, "BackgroundColor3", "Surface")
 	local stroke = border(STROKE_IDLE, "Stroke")
 	stroke.Parent = card
 	card.Parent = self._page
+	if self._updateCanvas then
+		self._updateCanvas()
+	end
 	return card, stroke
 end
 
@@ -560,7 +568,7 @@ function Tab:AddSection(first)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Bottom,
 		LayoutOrder = self:_nextOrder(),
-		ZIndex = 2,
+		ZIndex = 3,
 		Parent = self._page,
 	}, {
 		create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }),
@@ -589,7 +597,7 @@ function Tab:AddLabel(first)
 		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = self:_nextOrder(),
-		ZIndex = 2,
+		ZIndex = 3,
 		Parent = self._page,
 	}, {
 		create("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }),
@@ -609,7 +617,8 @@ function Tab:AddDivider()
 		Position = UDim2.new(0, 0, 0.5, 0),
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Theme.Stroke,
-		BackgroundTransparency = 0.9,
+		BackgroundTransparency = 0.85,
+		ZIndex = 3,
 	})
 	bindTheme(line, "BackgroundColor3", "Stroke")
 
@@ -618,7 +627,7 @@ function Tab:AddDivider()
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 9),
 		LayoutOrder = self:_nextOrder(),
-		ZIndex = 2,
+		ZIndex = 3,
 		Parent = self._page,
 	}, { line })
 	return finishElement({}, holder)
@@ -653,6 +662,7 @@ function Tab:AddParagraph(first, second)
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 1,
+		ZIndex = 4,
 		Parent = card,
 	})
 	bindTheme(title, "TextColor3", "Text")
@@ -669,6 +679,7 @@ function Tab:AddParagraph(first, second)
 		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 2,
+		ZIndex = 4,
 		Parent = card,
 	})
 	bindTheme(content, "TextColor3", "SubText")
@@ -701,7 +712,7 @@ function Tab:AddButton(first, second)
 	end)
 
 	local function fire()
-		card.BackgroundTransparency = 0.78
+		card.BackgroundTransparency = 0.65
 		tween(card, 0.45, { BackgroundTransparency = isHovering() and CARD_HOVER or CARD_IDLE }, Enum.EasingStyle.Quad)
 		safeCall(config.Callback)
 	end
@@ -737,6 +748,7 @@ function Tab:AddDestroyButton(first, second)
 		Size = UDim2.fromOffset(64, 24),
 		BackgroundColor3 = Color3.fromRGB(220, 58, 66),
 		BackgroundTransparency = 0.18,
+		ZIndex = 4,
 		Parent = card,
 	}, {
 		corner(6),
@@ -747,6 +759,7 @@ function Tab:AddDestroyButton(first, second)
 			Text = "DESTROY",
 			TextColor3 = Color3.fromRGB(255, 255, 255),
 			TextSize = 10,
+			ZIndex = 5,
 		}),
 	})
 
@@ -787,6 +800,7 @@ function Tab:AddToggle(first, second)
 		Position = UDim2.new(1, -12, 0.5, 0),
 		Size = UDim2.fromOffset(38, 22),
 		BackgroundColor3 = Theme.Muted,
+		ZIndex = 4,
 		Parent = card,
 	}, { pill() })
 
@@ -795,6 +809,7 @@ function Tab:AddToggle(first, second)
 		Position = UDim2.new(0, 3, 0.5, 0),
 		Size = UDim2.fromOffset(16, 16),
 		BackgroundColor3 = Theme.SubText,
+		ZIndex = 5,
 		Parent = track,
 	}, { pill() })
 
@@ -875,6 +890,7 @@ function Tab:AddSlider(first, second)
 		TextColor3 = Theme.SubText,
 		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 4,
 		Parent = card,
 	})
 	bindTheme(valueLabel, "TextColor3", "SubText")
@@ -887,6 +903,7 @@ function Tab:AddSlider(first, second)
 		BackgroundTransparency = 1,
 		Text = "",
 		AutoButtonColor = false,
+		ZIndex = 4,
 		Parent = card,
 	})
 
@@ -896,6 +913,7 @@ function Tab:AddSlider(first, second)
 		Size = UDim2.new(1, 0, 0, 4),
 		BackgroundColor3 = Theme.Muted,
 		BackgroundTransparency = 0.3,
+		ZIndex = 4,
 		Parent = hitArea,
 	}, { pill() })
 	bindTheme(rail, "BackgroundColor3", "Muted")
@@ -903,6 +921,7 @@ function Tab:AddSlider(first, second)
 	local fill = create("Frame", {
 		Size = UDim2.new(0, 0, 1, 0),
 		BackgroundColor3 = Theme.Accent,
+		ZIndex = 5,
 		Parent = rail,
 	}, { pill() })
 	bindTheme(fill, "BackgroundColor3", "Accent")
@@ -912,6 +931,7 @@ function Tab:AddSlider(first, second)
 		Position = UDim2.new(0, 0, 0.5, 0),
 		Size = UDim2.fromOffset(12, 12),
 		BackgroundColor3 = Theme.Accent,
+		ZIndex = 6,
 		Parent = rail,
 	}, { pill() })
 	bindTheme(knob, "BackgroundColor3", "Accent")
@@ -1018,6 +1038,7 @@ function Tab:AddDropdown(first, second)
 		Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
 		Text = "",
 		AutoButtonColor = false,
+		ZIndex = 4,
 		Parent = card,
 	})
 	addHeader(header, nameOf(config, "Dropdown"), nil, ROW_HEIGHT, 0.5, -14)
@@ -1034,6 +1055,7 @@ function Tab:AddDropdown(first, second)
 		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 4,
 		Parent = header,
 	})
 	bindTheme(valueLabel, "TextColor3", "SubText")
@@ -1047,10 +1069,11 @@ function Tab:AddDropdown(first, second)
 		Position = UDim2.new(0, 8, 0, ROW_HEIGHT),
 		Size = UDim2.new(1, -16, 0, 0),
 		CanvasSize = UDim2.new(0, 0, 0, 0),
-		ScrollBarThickness = 2,
+		ScrollBarThickness = 0,
 		ScrollBarImageColor3 = Theme.Stroke,
 		ScrollBarImageTransparency = 0.6,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ZIndex = 4,
 		Parent = card,
 	}, {
 		create("UIListLayout", { Padding = UDim.new(0, OPTION_GAP), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -1154,6 +1177,7 @@ function Tab:AddDropdown(first, second)
 				Text = "",
 				AutoButtonColor = false,
 				LayoutOrder = index,
+				ZIndex = 5,
 				Parent = list,
 			}, { corner(6) })
 			bindTheme(button, "BackgroundColor3", "Surface")
@@ -1168,6 +1192,7 @@ function Tab:AddDropdown(first, second)
 				TextSize = 13,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 6,
 				Parent = button,
 			})
 
@@ -1177,6 +1202,7 @@ function Tab:AddDropdown(first, second)
 				Size = UDim2.fromOffset(6, 6),
 				BackgroundColor3 = Theme.Accent,
 				BackgroundTransparency = 1,
+				ZIndex = 6,
 				Parent = button,
 			}, { pill() })
 			bindTheme(dot, "BackgroundColor3", "Accent")
@@ -1318,6 +1344,7 @@ function Tab:AddInput(first, second)
 		TextColor3 = Theme.Text,
 		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 4,
 		Parent = card,
 	}, {
 		corner(6),
@@ -1389,6 +1416,7 @@ function Tab:AddKeybind(first, second)
 		Text = "",
 		TextColor3 = Theme.Text,
 		TextSize = 12,
+		ZIndex = 4,
 		Parent = card,
 	}, {
 		corner(6),
@@ -1690,6 +1718,7 @@ function Window:AddTab(first)
 		Text = "",
 		AutoButtonColor = false,
 		LayoutOrder = index,
+		ZIndex = 3,
 		Parent = self._tabList,
 	})
 
@@ -1707,6 +1736,7 @@ function Window:AddTab(first)
 			BackgroundTransparency = 1,
 			Image = tostring(image),
 			ImageColor3 = Theme.SubText,
+			ZIndex = 4,
 			Parent = button,
 		})
 		textX = 35
@@ -1722,6 +1752,7 @@ function Window:AddTab(first)
 		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 4,
 		Parent = button,
 	})
 
@@ -1759,7 +1790,9 @@ function Window:AddTab(first)
 		ScrollBarImageColor3 = Theme.Stroke,
 		ScrollBarImageTransparency = 0.7,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ClipsDescendants = true,
 		Visible = false,
+		ZIndex = 2,
 		Parent = self._pages,
 	}, {
 		pageFrost,
@@ -1796,6 +1829,7 @@ function Window:AddTab(first)
 	end
 
 	local function updateCanvas()
+		applyCanvasNow()
 		if canvasQueued then
 			return
 		end
@@ -2191,6 +2225,7 @@ function Library:CreateWindow(config)
 		Size = UDim2.new(1, 0, 0, TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
 		Active = true,
+		ZIndex = 3,
 		Parent = main,
 	}, { topDivider })
 
@@ -2220,6 +2255,7 @@ function Library:CreateWindow(config)
 		TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 4,
 		Parent = topBar,
 	})
 	bindTheme(titleLabel, "TextColor3", "Text")
@@ -2239,6 +2275,7 @@ function Library:CreateWindow(config)
 			Size = UDim2.fromOffset(6, 6),
 			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 			BackgroundTransparency = 1,
+			ZIndex = 5,
 		}, { pill() })
 
 		local btn = create("TextButton", {
@@ -2250,6 +2287,7 @@ function Library:CreateWindow(config)
 			BackgroundTransparency = 0.1,
 			Text = "",
 			AutoButtonColor = false,
+			ZIndex = 4,
 			Parent = topBar,
 		}, {
 			pill(),
@@ -2292,6 +2330,7 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(0, 0, 0, TOPBAR_HEIGHT),
 		Size = UDim2.new(0, 150, 1, -TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
+		ZIndex = 2,
 		Parent = main,
 	})
 
@@ -2302,6 +2341,7 @@ function Library:CreateWindow(config)
 		CanvasSize = UDim2.new(0, 0, 0, 0),
 		ScrollBarThickness = 0,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ZIndex = 2,
 		Parent = sidebar,
 	})
 
@@ -2310,6 +2350,7 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(0, 0, 0.5, 0),
 		Size = UDim2.fromOffset(3, 14),
 		BackgroundColor3 = Theme.Accent,
+		ZIndex = 2,
 	}, { pill() })
 	bindTheme(accentBar, "BackgroundColor3", "Accent")
 
@@ -2318,7 +2359,7 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(0, TAB_PADDING, 0, TAB_PADDING),
 		Size = UDim2.new(1, -TAB_PADDING * 2, 0, TAB_HEIGHT),
 		BackgroundColor3 = Theme.Surface,
-		BackgroundTransparency = 0.91,
+		BackgroundTransparency = 0.88,
 		Visible = false,
 		ZIndex = 1,
 		Parent = tabScroll,
@@ -2333,7 +2374,7 @@ function Library:CreateWindow(config)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		ZIndex = 2,
+		ZIndex = 3,
 		Parent = tabScroll,
 	}, {
 		create("UIPadding", {
@@ -2351,6 +2392,7 @@ function Library:CreateWindow(config)
 		Size = UDim2.new(0, 1, 1, -TOPBAR_HEIGHT),
 		BackgroundColor3 = Theme.Stroke,
 		BackgroundTransparency = 0.92,
+		ZIndex = 2,
 		Parent = main,
 	})
 	bindTheme(sidebarDivider, "BackgroundColor3", "Stroke")
@@ -2361,6 +2403,7 @@ function Library:CreateWindow(config)
 		Size = UDim2.new(1, -151, 1, -TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
+		ZIndex = 2,
 		Parent = main,
 	})
 
