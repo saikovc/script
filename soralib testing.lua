@@ -1,5 +1,5 @@
 --[[
-	Sora Library v1.0.6
+	Sora Library v1.0.8
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
 
@@ -173,7 +173,7 @@ for k, v in pairs(Themes.Dark) do
 end
 
 local Library = {
-	Version = "1.0.6",
+	Version = "1.0.8",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -700,19 +700,14 @@ local function animateElementVisibility(instance, show, onComplete)
 	end
 end
 
-local function finishElement(element, instance, searchText, isSearchBar)
+local function finishElement(element, instance, searchText)
 	element.Instance = instance
-
-	if not isSearchBar then
-		element._searchText = string.lower(tostring(searchText or ""))
-		element._visibleByUser = true
-	end
+	element._searchText = string.lower(tostring(searchText or ""))
+	element._visibleByUser = true
 
 	function element:SetVisible(visible)
 		local flag = visible and true or false
-		if not isSearchBar then
-			element._visibleByUser = flag
-		end
+		element._visibleByUser = flag
 		animateElementVisibility(instance, flag)
 	end
 
@@ -747,44 +742,70 @@ function Tab:_registerSearchable(element, keywords)
 	end
 	table.insert(self._searchable, {
 		Element = element,
-		Keywords = string.lower(tostring(keywords or "")),
+		HomeTab = self,
+		HomeOrder = element.Instance and element.Instance.LayoutOrder or 0,
+		Keywords = string.lower(tostring(keywords or "") .. " " .. tostring(self.Name or "")),
 	})
 end
 
-function Tab:ApplySearch(query)
-	local term = string.lower(string.match(tostring(query or ""), "^%s*(.-)%s*$") or "")
+local function setCrossTabBadge(instance, show, tabName)
+	if not instance then
+		return
+	end
+	local badge = instance:FindFirstChild("_CrossTabBadge")
+	if show then
+		if not badge then
+			badge = create("TextLabel", {
+				Name = "_CrossTabBadge",
+				AnchorPoint = Vector2.new(0, 0),
+				Position = UDim2.new(0, 14, 0, 2),
+				Size = UDim2.fromOffset(0, 14),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundColor3 = Theme.Accent,
+				BackgroundTransparency = 0.2,
+				FontFace = Fonts.Bold,
+				Text = string.upper(tostring(tabName or "TAB")),
+				TextColor3 = Theme.AccentText,
+				TextSize = 9,
+				ZIndex = 5,
+				Parent = instance,
+			}, {
+				corner(4),
+				create("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
+			})
+			bindTheme(badge, "BackgroundColor3", "Accent")
+			bindTheme(badge, "TextColor3", "AccentText")
+		else
+			badge.Text = string.upper(tostring(tabName or "TAB"))
+			badge.Visible = true
+		end
+	elseif badge then
+		badge.Visible = false
+	end
+end
+
+function Tab:RestoreSearchState()
+	self._searchToken = (self._searchToken or 0) + 1
 	if not self._searchable then
 		return
 	end
-
-	self._searchToken = (self._searchToken or 0) + 1
-	local currentToken = self._searchToken
-	local anyChanged = false
-
 	for _, entry in ipairs(self._searchable) do
 		local elem = entry.Element
 		if elem and elem.Instance and elem.Instance.Parent then
-			local shouldShow
-			if not elem._visibleByUser then
-				shouldShow = false
-			elseif term == "" then
-				shouldShow = true
-			else
-				shouldShow = string.find(entry.Keywords, term, 1, true) ~= nil
+			if elem.Instance.Parent ~= self._page then
+				elem.Instance.Parent = self._page
 			end
-
-			if elem.Instance.Visible ~= shouldShow then
-				anyChanged = true
-				animateElementVisibility(elem.Instance, shouldShow, function()
-					if self._searchToken == currentToken and self._updateCanvas then
-						self._updateCanvas()
-					end
-				end)
+			elem.Instance.LayoutOrder = entry.HomeOrder
+			setCrossTabBadge(elem.Instance, false)
+			local shouldShow = elem._visibleByUser ~= false
+			elem.Instance.Visible = shouldShow
+			local uiScale = elem.Instance:FindFirstChildOfClass("UIScale")
+			if uiScale then
+				uiScale.Scale = 1
 			end
 		end
 	end
-
-	if anyChanged and self._updateCanvas then
+	if self._updateCanvas then
 		self._updateCanvas()
 	end
 end
@@ -807,106 +828,6 @@ function Tab:_card(height, clickable)
 	stroke.Parent = card
 	card.Parent = self._page
 	return card, stroke
-end
-
-function Tab:AddSearch(first)
-	local config = resolveConfig(first)
-	local placeholder = tostring(config.Placeholder or config.Name or "Search buttons & options...")
-	local card, stroke = self:_card(ROW_HEIGHT, false)
-
-	local searchBox = create("TextBox", {
-		Name = "SearchInput",
-		Position = UDim2.new(0, 12, 0, 0),
-		Size = UDim2.new(1, -48, 1, 0),
-		BackgroundTransparency = 1,
-		ClearTextOnFocus = false,
-		FontFace = Fonts.Regular,
-		PlaceholderColor3 = Theme.SubText,
-		PlaceholderText = placeholder,
-		Text = config.Default and tostring(config.Default) or "",
-		TextColor3 = Theme.Text,
-		TextSize = 13,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = card,
-	})
-	bindTheme(searchBox, "TextColor3", "Text")
-	bindTheme(searchBox, "PlaceholderColor3", "SubText")
-
-	local clearScale = create("UIScale", { Scale = 0.5 })
-	local clearBtn = create("TextButton", {
-		Name = "ClearSearch",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -10, 0.5, 0),
-		Size = UDim2.fromOffset(24, 24),
-		BackgroundColor3 = Theme.Surface,
-		BackgroundTransparency = 0.9,
-		FontFace = Fonts.Bold,
-		Text = "X",
-		TextColor3 = Theme.SubText,
-		TextSize = 11,
-		AutoButtonColor = false,
-		Visible = false,
-		Parent = card,
-	}, { corner(6), clearScale })
-	bindTheme(clearBtn, "BackgroundColor3", "Surface")
-	bindTheme(clearBtn, "TextColor3", "SubText")
-
-	local clearShowing = false
-	local function setClearVisible(show)
-		if clearShowing == show then
-			return
-		end
-		clearShowing = show
-		if show then
-			clearBtn.Visible = true
-			clearScale.Scale = 0.5
-			clearBtn.BackgroundTransparency = 1
-			clearBtn.TextTransparency = 1
-			tween(clearScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			tween(clearBtn, 0.18, { BackgroundTransparency = 0.9, TextTransparency = 0 }, Enum.EasingStyle.Quad)
-		else
-			tween(clearScale, 0.14, { Scale = 0.5 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			local anim = tween(clearBtn, 0.14, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad)
-			if anim then
-				anim.Completed:Connect(function()
-					if not clearShowing and clearBtn and clearBtn.Parent then
-						clearBtn.Visible = false
-					end
-				end)
-			else
-				clearBtn.Visible = false
-			end
-		end
-	end
-
-	local function syncSearch()
-		local text = searchBox.Text
-		setClearVisible(#text > 0)
-		self:ApplySearch(text)
-		safeCall(config.Callback, text)
-	end
-
-	searchBox:GetPropertyChangedSignal("Text"):Connect(syncSearch)
-	clearBtn.Activated:Connect(function()
-		searchBox.Text = ""
-		syncSearch()
-	end)
-
-	attachGlow({ card, searchBox, clearBtn }, card, stroke)
-
-	local element = {}
-	function element:Set(text)
-		searchBox.Text = tostring(text or "")
-		syncSearch()
-	end
-	function element:Get()
-		return searchBox.Text
-	end
-	function element:Clear()
-		element:Set("")
-	end
-
-	return finishElement(element, card, nil, true)
 end
 
 function Tab:AddSection(first)
@@ -1864,7 +1785,6 @@ local function createNotificationInHolder(holder, first, second)
 	local hiddenPosition = UDim2.new(0, 0, 0, 28)
 
 	notificationCount += 1
-	-- Larger LayoutOrder sits lower; smaller LayoutOrder sits higher (older above newer)
 	local stackOrder = 1000000 - notificationCount
 
 	local wrapper = create("Frame", {
@@ -2040,6 +1960,87 @@ end
 
 function Window:SetTheme(themeOrName)
 	Library:SetTheme(themeOrName)
+end
+
+function Window:ApplyGlobalSearch(query, hostTab)
+	local activeTab = hostTab or self._current
+	if not activeTab then
+		return
+	end
+
+	local term = string.lower(string.match(tostring(query or ""), "^%s*(.-)%s*$") or "")
+	self._globalSearchToken = (self._globalSearchToken or 0) + 1
+	local currentToken = self._globalSearchToken
+
+	if term == "" then
+		for _, tab in ipairs(self._tabs) do
+			tab:RestoreSearchState()
+		end
+		return
+	end
+
+	local nextOrder = 10000
+	for _, tab in ipairs(self._tabs) do
+		if tab._searchable then
+			for _, entry in ipairs(tab._searchable) do
+				local elem = entry.Element
+				if elem and elem.Instance and elem.Instance.Parent then
+					local matches = elem._visibleByUser ~= false and (string.find(entry.Keywords, term, 1, true) ~= nil)
+					local isForeign = tab ~= activeTab
+
+					if matches then
+						nextOrder += 1
+						if isForeign then
+							if elem.Instance.Parent ~= activeTab._page then
+								elem.Instance.Parent = activeTab._page
+							end
+							elem.Instance.LayoutOrder = nextOrder
+							setCrossTabBadge(elem.Instance, true, tab.Name)
+						else
+							if elem.Instance.Parent ~= tab._page then
+								elem.Instance.Parent = tab._page
+							end
+							elem.Instance.LayoutOrder = entry.HomeOrder
+							setCrossTabBadge(elem.Instance, false)
+						end
+
+						if not elem.Instance.Visible then
+							animateElementVisibility(elem.Instance, true, function()
+								if self._globalSearchToken == currentToken and activeTab._updateCanvas then
+									activeTab._updateCanvas()
+								end
+							end)
+						end
+					else
+						if elem.Instance.Parent ~= tab._page then
+							elem.Instance.Parent = tab._page
+						end
+						elem.Instance.LayoutOrder = entry.HomeOrder
+						setCrossTabBadge(elem.Instance, false)
+
+						if elem.Instance.Visible then
+							animateElementVisibility(elem.Instance, false, function()
+								if self._globalSearchToken == currentToken and activeTab._updateCanvas then
+									activeTab._updateCanvas()
+								end
+							end)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	if activeTab._updateCanvas then
+		activeTab._updateCanvas()
+	end
+end
+
+function Window:SetSearchQuery(query)
+	if self._topSearchBox then
+		self._topSearchBox.Text = tostring(query or "")
+	end
+	self:ApplyGlobalSearch(query)
 end
 
 function Window:AddTab(first)
@@ -2219,7 +2220,15 @@ function Window:SelectTab(target, instant)
 	end
 
 	local previous = self._current
+	if previous then
+		previous:RestoreSearchState()
+	end
+	tab:RestoreSearchState()
 	self._current = tab
+
+	if self._topSearchBox and self._topSearchBox.Text ~= "" then
+		self._topSearchBox.Text = ""
+	end
 
 	local highlight = self._highlight
 	local highlightPosition = UDim2.new(0, TAB_PADDING, 0, tab._offsetY)
@@ -2564,7 +2573,7 @@ function Library:CreateWindow(config)
 		Name = "Title",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 18, 0, 0),
-		Size = UDim2.new(1, -125, 1, 0),
+		Size = UDim2.new(0, 210, 1, 0),
 		FontFace = Fonts.Bold,
 		RichText = true,
 		Text = titleText,
@@ -2575,6 +2584,59 @@ function Library:CreateWindow(config)
 		Parent = topBar,
 	})
 	bindTheme(titleLabel, "TextColor3", "Text")
+
+	-- Built-in Global Search right beside title/subtitle in TopBar
+	local topSearchStroke = border(0.82, "Stroke")
+	local topSearchContainer = create("Frame", {
+		Name = "TopSearch",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 232, 0.5, 0),
+		Size = UDim2.new(1, -310, 0, 26),
+		BackgroundColor3 = Theme.Surface,
+		BackgroundTransparency = 0.91,
+		Parent = topBar,
+	}, {
+		corner(7),
+		topSearchStroke,
+	})
+	bindTheme(topSearchContainer, "BackgroundColor3", "Surface")
+
+	local topSearchBox = create("TextBox", {
+		Name = "SearchInput",
+		Position = UDim2.new(0, 9, 0, 0),
+		Size = UDim2.new(1, -32, 1, 0),
+		BackgroundTransparency = 1,
+		ClearTextOnFocus = false,
+		FontFace = Fonts.Regular,
+		PlaceholderColor3 = Theme.SubText,
+		PlaceholderText = tostring(config.SearchPlaceholder or "Search all tabs..."),
+		Text = "",
+		TextColor3 = Theme.Text,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = topSearchContainer,
+	})
+	bindTheme(topSearchBox, "TextColor3", "Text")
+	bindTheme(topSearchBox, "PlaceholderColor3", "SubText")
+
+	local topClearScale = create("UIScale", { Scale = 0.5 })
+	local topClearBtn = create("TextButton", {
+		Name = "Clear",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -5, 0.5, 0),
+		Size = UDim2.fromOffset(18, 18),
+		BackgroundColor3 = Theme.Surface,
+		BackgroundTransparency = 0.88,
+		FontFace = Fonts.Bold,
+		Text = "X",
+		TextColor3 = Theme.SubText,
+		TextSize = 10,
+		AutoButtonColor = false,
+		Visible = false,
+		Parent = topSearchContainer,
+	}, { corner(5), topClearScale })
+	bindTheme(topClearBtn, "BackgroundColor3", "Surface")
+	bindTheme(topClearBtn, "TextColor3", "SubText")
 
 	-- Circle Window Controls: Yellow = Minimize, Red = Close, Green = Maximize (animated show/hide)
 	local function circleButton(name, xOffset, fillColor)
@@ -2727,7 +2789,7 @@ function Library:CreateWindow(config)
 		ZIndex = 15,
 		Parent = main,
 	}, {
-		create("UISizeConstraint", { MaxSize = Vector2.new(320, 220) }),
+		create("UISizeConstraint", { MaxSize = UDim2.new(320, 220) }),
 		create("UIListLayout", {
 			Padding = UDim.new(0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
@@ -2780,14 +2842,66 @@ function Library:CreateWindow(config)
 		_maximizeButton = greenMaximizeButton,
 		_maximizeScale = greenMaximizeScale,
 		_maximizeStroke = greenMaximizeStroke,
+		_topSearchBox = topSearchBox,
 		_tabs = {},
 		_connections = {},
 		_current = nil,
 		_visible = true,
 		_minimized = false,
+		_globalSearchToken = 0,
 	}, Window)
 
 	table.insert(activeWindows, window)
+
+	local topClearShowing = false
+	local function setTopClearVisible(show)
+		if topClearShowing == show then
+			return
+		end
+		topClearShowing = show
+		if show then
+			topClearBtn.Visible = true
+			topClearScale.Scale = 0.5
+			topClearBtn.BackgroundTransparency = 1
+			topClearBtn.TextTransparency = 1
+			tween(topClearScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			tween(topClearBtn, 0.18, { BackgroundTransparency = 0.88, TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		else
+			tween(topClearScale, 0.14, { Scale = 0.5 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			local anim = tween(topClearBtn, 0.14, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad)
+			if anim then
+				anim.Completed:Connect(function()
+					if not topClearShowing and topClearBtn and topClearBtn.Parent then
+						topClearBtn.Visible = false
+					end
+				end)
+			else
+				topClearBtn.Visible = false
+			end
+		end
+	end
+
+	local function syncTopSearch()
+		local text = topSearchBox.Text
+		setTopClearVisible(#text > 0)
+		window:ApplyGlobalSearch(text)
+	end
+
+	topSearchBox.Focused:Connect(function()
+		tween(topSearchStroke, 0.2, { Transparency = 0.35 }, Enum.EasingStyle.Quad)
+		tween(topSearchContainer, 0.2, { BackgroundTransparency = 0.84 }, Enum.EasingStyle.Quad)
+	end)
+
+	topSearchBox.FocusLost:Connect(function()
+		tween(topSearchStroke, 0.2, { Transparency = 0.82 }, Enum.EasingStyle.Quad)
+		tween(topSearchContainer, 0.2, { BackgroundTransparency = 0.91 }, Enum.EasingStyle.Quad)
+	end)
+
+	topSearchBox:GetPropertyChangedSignal("Text"):Connect(syncTopSearch)
+	topClearBtn.Activated:Connect(function()
+		topSearchBox.Text = ""
+		syncTopSearch()
+	end)
 
 	-- Responsive sizing
 	local currentSize = wantedSize
@@ -2805,9 +2919,15 @@ function Library:CreateWindow(config)
 		local width = math.clamp(wantedSize.X, 260, math.max(view.X - 20, 260))
 		local height = math.clamp(wantedSize.Y, 200, math.max(view.Y - 20, 200))
 		local sidebarWidth = width < 470 and 104 or 150
+		local titleWidth = width < 470 and 115 or 190
+		local searchX = 18 + titleWidth + 8
+		local searchWidth = math.max(width - searchX - 84, 70)
 
 		currentSize = Vector2.new(width, height)
 		root.Size = UDim2.fromOffset(width, height)
+		titleLabel.Size = UDim2.new(0, titleWidth, 1, 0)
+		topSearchContainer.Position = UDim2.new(0, searchX, 0.5, 0)
+		topSearchContainer.Size = UDim2.new(0, searchWidth, 0, 26)
 		sidebar.Size = UDim2.new(0, sidebarWidth, 1, -TOPBAR_HEIGHT)
 		sidebarDivider.Position = UDim2.new(0, sidebarWidth, 0, TOPBAR_HEIGHT)
 		pages.Position = UDim2.new(0, sidebarWidth + 1, 0, TOPBAR_HEIGHT)
