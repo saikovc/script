@@ -1,12 +1,11 @@
 --[[
-	Sora Library v1.1.0
+	Sora Library v1.0.9
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
 local CoreGui = game:GetService("CoreGui")
 
 local Themes = {
@@ -322,50 +321,19 @@ local Themes = {
 		Accent = Color3.fromRGB(104, 134, 248),
 		AccentText = Color3.fromRGB(12, 16, 30),
 	},
-	Halloween = {
-		Special = "Halloween",
-		Background = Color3.fromRGB(24, 14, 10),
-		GradStart = Color3.fromRGB(255, 145, 36),
-		GradEnd = Color3.fromRGB(138, 43, 226),
-		PageGlass = Color3.fromRGB(36, 20, 14),
-		Surface = Color3.fromRGB(255, 218, 176),
-		Stroke = Color3.fromRGB(255, 132, 28),
-		Text = Color3.fromRGB(255, 236, 210),
-		SubText = Color3.fromRGB(196, 144, 106),
-		Muted = Color3.fromRGB(78, 42, 24),
-		Accent = Color3.fromRGB(255, 132, 28),
-		AccentText = Color3.fromRGB(24, 12, 6),
-	},
-	Winter = {
-		Special = "Winter",
-		Background = Color3.fromRGB(14, 24, 38),
-		GradStart = Color3.fromRGB(214, 244, 255),
-		GradEnd = Color3.fromRGB(96, 178, 235),
-		PageGlass = Color3.fromRGB(22, 36, 54),
-		Surface = Color3.fromRGB(234, 248, 255),
-		Stroke = Color3.fromRGB(164, 228, 255),
-		Text = Color3.fromRGB(240, 250, 255),
-		SubText = Color3.fromRGB(146, 186, 214),
-		Muted = Color3.fromRGB(44, 68, 92),
-		Accent = Color3.fromRGB(164, 228, 255),
-		AccentText = Color3.fromRGB(12, 24, 38),
-	},
 }
 
 local Theme = {}
 for k, v in pairs(Themes.Dark) do
-	if typeof(v) == "Color3" then
-		Theme[k] = v
-	end
+	Theme[k] = v
 end
 
 local Library = {
-	Version = "1.1.0",
+	Version = "1.0.9",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
 	ActiveTheme = "Dark",
-	ActiveSpecialEffect = nil,
 }
 
 local FONT_FAMILY = "rbxasset://fonts/families/GothamSSm.json"
@@ -608,182 +576,165 @@ local function hasEnded(input)
 end
 
 ----------------------------------------------------------------------
--- Special Theme Effects (Halloween & Winter)
+-- Dragging
 ----------------------------------------------------------------------
 
-local function buildSpider(parent, xScale, yOffset, scaleSize)
-	local holder = create("Frame", {
-		Name = "Spider",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(xScale, 0, 0, yOffset),
-		Size = UDim2.fromOffset(26 * scaleSize, 26 * scaleSize),
-		BackgroundTransparency = 1,
-		Parent = parent,
-	})
+local activeDrags = {}
 
-	create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, -40 * scaleSize),
-		Size = UDim2.fromOffset(1, 40 * scaleSize),
-		BackgroundColor3 = Color3.fromRGB(235, 225, 215),
-		BackgroundTransparency = 0.65,
-		Parent = holder,
-	})
+local function stopDrag(drag)
+	local index = table.find(activeDrags, drag)
+	if not index then
+		return
+	end
+	table.remove(activeDrags, index)
+	if drag.Connection then
+		drag.Connection:Disconnect()
+	end
+	if drag.Stop then
+		drag.Stop()
+	end
+end
 
-	for _, side in ipairs({ -1, 1 }) do
-		for legIndex = -1, 1 do
-			create("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, side * 8 * scaleSize, 0.55, legIndex * 4 * scaleSize),
-				Size = UDim2.fromOffset(10 * scaleSize, 2),
-				Rotation = side * (25 + legIndex * 16),
-				BackgroundColor3 = Color3.fromRGB(24, 20, 26),
-				BackgroundTransparency = 0.35,
-				Parent = holder,
-			}, { pill() })
+local function startDrag(input, onMove, onStop)
+	local drag = { Input = input, Move = onMove, Stop = onStop }
+	table.insert(activeDrags, drag)
+	drag.Connection = input.Changed:Connect(function()
+		if hasEnded(input) then
+			stopDrag(drag)
+		end
+	end)
+	return drag
+end
+
+local function ownsInput(drag, input, mouseType)
+	local source = drag.Input
+	if input == source then
+		return true
+	end
+	return source.UserInputType == MouseButton1 and input.UserInputType == mouseType
+end
+
+UserInputService.InputChanged:Connect(function(input)
+	for _, drag in ipairs(activeDrags) do
+		if ownsInput(drag, input, MouseMovement) then
+			drag.Move(input.Position)
+		end
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	for index = #activeDrags, 1, -1 do
+		local drag = activeDrags[index]
+		if drag and ownsInput(drag, input, MouseButton1) then
+			stopDrag(drag)
+		end
+	end
+end)
+
+----------------------------------------------------------------------
+-- Hover / press glow
+----------------------------------------------------------------------
+
+local function attachGlow(sources, card, stroke, onState)
+	local hovered = {}
+	local pressed = false
+
+	local function isHovering()
+		return next(hovered) ~= nil
+	end
+
+	local function render()
+		local hovering = isHovering()
+		local background = pressed and CARD_PRESS or hovering and CARD_HOVER or CARD_IDLE
+		tween(card, 0.2, { BackgroundTransparency = background }, Enum.EasingStyle.Quad)
+		tween(stroke, 0.2, { Transparency = hovering and STROKE_HOVER or STROKE_IDLE }, Enum.EasingStyle.Quad)
+		if onState then
+			onState(hovering, pressed)
 		end
 	end
 
-	create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.55, 0),
-		Size = UDim2.fromOffset(12 * scaleSize, 12 * scaleSize),
-		BackgroundColor3 = Color3.fromRGB(28, 22, 30),
-		BackgroundTransparency = 0.25,
-		Parent = holder,
-	}, { pill(), border(0.55, "Accent") })
+	for _, source in ipairs(sources) do
+		source.InputBegan:Connect(function(input)
+			local kind = input.UserInputType
+			if kind == MouseMovement then
+				hovered[source] = true
+				render()
+			elseif kind == Touch or kind == MouseButton1 then
+				if kind == Touch then
+					hovered[source] = true
+				end
+				pressed = true
+				render()
 
-	for _, side in ipairs({ -1, 1 }) do
-		create("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, side * 3 * scaleSize, 0.5, -1 * scaleSize),
-			Size = UDim2.fromOffset(2.5 * scaleSize, 2.5 * scaleSize),
-			BackgroundColor3 = Color3.fromRGB(255, 75, 45),
-			BackgroundTransparency = 0.2,
-			Parent = holder,
-		}, { pill() })
+				local connection
+				connection = input.Changed:Connect(function()
+					if hasEnded(input) then
+						connection:Disconnect()
+						pressed = false
+						if kind == Touch then
+							hovered[source] = nil
+						end
+						render()
+					end
+				end)
+			end
+		end)
+
+		source.InputEnded:Connect(function(input)
+			local kind = input.UserInputType
+			if kind == MouseMovement then
+				hovered[source] = nil
+				render()
+			elseif kind == Touch or kind == MouseButton1 then
+				pressed = false
+				if kind == Touch then
+					hovered[source] = nil
+				end
+				render()
+			end
+		end)
 	end
 
-	return holder
+	return isHovering
 end
 
-local function buildSkull(parent, xScale, yScale, scaleSize)
-	local holder = create("Frame", {
-		Name = "Skull",
+----------------------------------------------------------------------
+-- Small drawn glyphs
+----------------------------------------------------------------------
+
+local function drawBar(parent, width, height, rotation, yOffset, colorKey)
+	local bar = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(xScale, 0, yScale, 0),
-		Size = UDim2.fromOffset(26 * scaleSize, 28 * scaleSize),
-		BackgroundTransparency = 1,
+		Position = UDim2.new(0.5, 0, 0.5, yOffset or 0),
+		Size = UDim2.fromOffset(width, height),
+		Rotation = rotation or 0,
+		BackgroundColor3 = Theme[colorKey or "Text"],
 		Parent = parent,
-	})
-
-	create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 0),
-		Size = UDim2.fromOffset(18 * scaleSize, 16 * scaleSize),
-		BackgroundColor3 = Color3.fromRGB(242, 236, 224),
-		BackgroundTransparency = 0.35,
-		Parent = holder,
-	}, { corner(7 * scaleSize) })
-
-	create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, 0),
-		Size = UDim2.fromOffset(11 * scaleSize, 9 * scaleSize),
-		BackgroundColor3 = Color3.fromRGB(228, 220, 206),
-		BackgroundTransparency = 0.38,
-		Parent = holder,
-	}, { corner(3 * scaleSize) })
-
-	for _, side in ipairs({ -1, 1 }) do
-		create("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, side * 4.5 * scaleSize, 0.34, 0),
-			Size = UDim2.fromOffset(4 * scaleSize, 4 * scaleSize),
-			BackgroundColor3 = Color3.fromRGB(24, 14, 12),
-			BackgroundTransparency = 0.3,
-			Parent = holder,
-		}, { pill() })
-	end
-
-	return holder
+	}, { pill() })
+	bindTheme(bar, "BackgroundColor3", colorKey or "Text")
+	return bar
 end
 
-local function buildSnowman(parent)
+local function drawChevron(parent, rotation)
 	local holder = create("Frame", {
-		Name = "Snowman",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -14, 1, -12),
-		Size = UDim2.fromOffset(46, 62),
+		Name = "Chevron",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(12, 12),
 		BackgroundTransparency = 1,
+		Rotation = rotation or 0,
 		Parent = parent,
 	})
-
-	create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, 0),
-		Size = UDim2.fromOffset(30, 26),
-		BackgroundColor3 = Color3.fromRGB(240, 249, 255),
-		BackgroundTransparency = 0.22,
-		Parent = holder,
-	}, { pill() })
-
-	create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -21),
-		Size = UDim2.fromOffset(22, 20),
-		BackgroundColor3 = Color3.fromRGB(246, 252, 255),
-		BackgroundTransparency = 0.2,
-		Parent = holder,
-	}, { pill() })
-
-	create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -37),
-		Size = UDim2.fromOffset(16, 16),
-		BackgroundColor3 = Color3.fromRGB(252, 254, 255),
-		BackgroundTransparency = 0.18,
-		Parent = holder,
-	}, { pill() })
-
-	-- Hat
-	create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -50),
-		Size = UDim2.fromOffset(18, 3),
-		BackgroundColor3 = Color3.fromRGB(34, 42, 58),
-		BackgroundTransparency = 0.25,
-		Parent = holder,
-	}, { pill() })
-	create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -52),
-		Size = UDim2.fromOffset(12, 9),
-		BackgroundColor3 = Color3.fromRGB(34, 42, 58),
-		BackgroundTransparency = 0.25,
-		Parent = holder,
-	}, { corner(2) })
-
-	-- Eyes & nose
 	for _, side in ipairs({ -1, 1 }) do
-		create("Frame", {
+		local seg = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, side * 3, 1, -45),
-			Size = UDim2.fromOffset(2.5, 2.5),
-			BackgroundColor3 = Color3.fromRGB(22, 30, 44),
-			BackgroundTransparency = 0.25,
+			Position = UDim2.new(0.5, side * 2.5, 0.5, 0),
+			Size = UDim2.fromOffset(7, 2),
+			Rotation = -45 * side,
+			BackgroundColor3 = Theme.SubText,
 			Parent = holder,
 		}, { pill() })
+		bindTheme(seg, "BackgroundColor3", "SubText")
 	end
-	create("Frame", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0.5, 0, 1, -42.5),
-		Size = UDim2.fromOffset(6, 2.5),
-		BackgroundColor3 = Color3.fromRGB(255, 138, 48),
-		BackgroundTransparency = 0.2,
-		Parent = holder,
-	}, { pill() })
-
 	return holder
 end
 
@@ -2127,13 +2078,8 @@ function Library:SetTheme(themeOrName)
 		end
 	end
 
-	Library.ActiveSpecialEffect = chosen.Special or nil
-
 	applyThemeToAll()
 	for _, win in ipairs(activeWindows) do
-		if win._applySpecialEffect then
-			win:_applySpecialEffect(Library.ActiveSpecialEffect)
-		end
 		if win._refreshTabColors then
 			win:_refreshTabColors()
 		end
@@ -2160,101 +2106,6 @@ Window.__index = Window
 function Window:_track(connection)
 	table.insert(self._connections, connection)
 	return connection
-end
-
-function Window:_clearSpecialEffect()
-	if self._effectLoop then
-		self._effectLoop:Disconnect()
-		self._effectLoop = nil
-	end
-	if self._effectsLayer then
-		self._effectsLayer:ClearAllChildren()
-	end
-end
-
-function Window:_applySpecialEffect(specialType)
-	self:_clearSpecialEffect()
-	local layer = self._effectsLayer
-	if not layer or not layer.Parent or not specialType then
-		return
-	end
-
-	local rng = Random.new()
-	if specialType == "Halloween" then
-		local spiders = {
-			{ Frame = buildSpider(layer, 0.26, 4, 0.9), BaseY = 4, Amp = 8, Speed = 1.6, Phase = 0.2 },
-			{ Frame = buildSpider(layer, 0.78, 8, 0.8), BaseY = 8, Amp = 10, Speed = 1.3, Phase = 1.7 },
-		}
-		local skulls = {
-			{ Frame = buildSkull(layer, 0.34, 0.24, 0.9), BaseY = 0.24, Amp = 0.025, Speed = 1.2, Phase = 0.5 },
-			{ Frame = buildSkull(layer, 0.86, 0.58, 0.85), BaseY = 0.58, Amp = 0.03, Speed = 1.45, Phase = 2.1 },
-		}
-
-		local elapsed = 0
-		self._effectLoop = self:_track(RunService.RenderStepped:Connect(function(dt)
-			if self._destroying or not layer.Parent then
-				return
-			end
-			elapsed += dt
-			for _, s in ipairs(spiders) do
-				if s.Frame and s.Frame.Parent then
-					local offsetY = math.sin(elapsed * s.Speed + s.Phase) * s.Amp
-					s.Frame.Position = UDim2.new(s.Frame.Position.X.Scale, 0, 0, math.max(0, s.BaseY + offsetY))
-					s.Frame.Rotation = math.cos(elapsed * s.Speed + s.Phase) * 6
-				end
-			end
-			for _, sk in ipairs(skulls) do
-				if sk.Frame and sk.Frame.Parent then
-					local wave = math.sin(elapsed * sk.Speed + sk.Phase)
-					sk.Frame.Position = UDim2.new(sk.Frame.Position.X.Scale, 0, sk.BaseY + wave * sk.Amp, 0)
-					sk.Frame.Rotation = wave * 10
-				end
-			end
-		end))
-	elseif specialType == "Winter" then
-		buildSnowman(layer)
-
-		local flakes = {}
-		for i = 1, 16 do
-			local size = rng:NextInteger(4, 7)
-			local flakeFrame = create("Frame", {
-				Name = "Snowflake",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(rng:NextNumber(0.22, 0.96), 0, rng:NextNumber(0, 1), 0),
-				Size = UDim2.fromOffset(size, size),
-				BackgroundColor3 = Color3.fromRGB(238, 250, 255),
-				BackgroundTransparency = rng:NextNumber(0.25, 0.55),
-				Parent = layer,
-			}, { pill() })
-
-			table.insert(flakes, {
-				Frame = flakeFrame,
-				X = flakeFrame.Position.X.Scale,
-				Y = flakeFrame.Position.Y.Scale,
-				FallSpeed = rng:NextNumber(0.06, 0.14),
-				SwayAmp = rng:NextNumber(0.008, 0.022),
-				SwaySpeed = rng:NextNumber(1.2, 2.5),
-				Phase = rng:NextNumber(0, math.pi * 2),
-			})
-		end
-
-		local elapsed = 0
-		self._effectLoop = self:_track(RunService.RenderStepped:Connect(function(dt)
-			if self._destroying or not layer.Parent then
-				return
-			end
-			elapsed += dt
-			for _, f in ipairs(flakes) do
-				f.Y += f.FallSpeed * dt
-				if f.Y > 1.04 then
-					f.Y = -0.04
-					f.X = rng:NextNumber(0.22, 0.96)
-				end
-				local swayX = math.sin(elapsed * f.SwaySpeed + f.Phase) * f.SwayAmp
-				f.Frame.Position = UDim2.new(math.clamp(f.X + swayX, 0.2, 0.98), 0, f.Y, 0)
-			end
-		end))
-	end
 end
 
 function Window:_refreshTabColors()
@@ -2711,7 +2562,6 @@ function Window:Destroy()
 		return
 	end
 	self._destroying = true
-	self:_clearSpecialEffect()
 
 	for _, connection in ipairs(self._connections) do
 		connection:Disconnect()
@@ -2736,29 +2586,30 @@ function Window:Destroy()
 		tween(self._openerScale, fadeDuration, { Scale = 0.88 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	end
 
+	local lastTween
 	local function fadeInstance(obj)
 		if obj:IsA("GuiObject") then
 			if obj.BackgroundTransparency < 1 then
-				tween(obj, fadeDuration, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+				lastTween = tween(obj, fadeDuration, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			end
 			if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
 				if obj.TextTransparency < 1 then
-					tween(obj, fadeDuration, { TextTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+					lastTween = tween(obj, fadeDuration, { TextTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 				end
 			end
 			if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
 				if obj.ImageTransparency < 1 then
-					tween(obj, fadeDuration, { ImageTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+					lastTween = tween(obj, fadeDuration, { ImageTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 				end
 			end
 			if obj:IsA("ScrollingFrame") then
 				if obj.ScrollBarImageTransparency < 1 then
-					tween(obj, fadeDuration, { ScrollBarImageTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+					lastTween = tween(obj, fadeDuration, { ScrollBarImageTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 				end
 			end
 		elseif obj:IsA("UIStroke") then
 			if obj.Transparency < 1 then
-				tween(obj, fadeDuration, { Transparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+				lastTween = tween(obj, fadeDuration, { Transparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			end
 		end
 	end
@@ -3136,16 +2987,6 @@ function Library:CreateWindow(config)
 		Parent = main,
 	})
 
-	-- Special theme visual effects layer (non-interactive)
-	local effectsLayer = create("Frame", {
-		Name = "SpecialThemeEffects",
-		Size = UDim2.new(1, 0, 1, 0),
-		BackgroundTransparency = 1,
-		Active = false,
-		ZIndex = 12,
-		Parent = main,
-	})
-
 	-- In-window bottom-center notification stack: older stacked above newer
 	local notificationHolder = create("Frame", {
 		Name = "InWindowNotifications",
@@ -3198,7 +3039,6 @@ function Library:CreateWindow(config)
 		_body = body,
 		_scale = scale,
 		_pages = pages,
-		_effectsLayer = effectsLayer,
 		_notificationHolder = notificationHolder,
 		_tabScroll = tabScroll,
 		_tabList = tabList,
@@ -3218,14 +3058,10 @@ function Library:CreateWindow(config)
 		_visible = true,
 		_minimized = false,
 		_destroying = false,
-		_effectLoop = nil,
 		_globalSearchToken = 0,
 	}, Window)
 
 	table.insert(activeWindows, window)
-	if Library.ActiveSpecialEffect then
-		window:_applySpecialEffect(Library.ActiveSpecialEffect)
-	end
 
 	local topClearShowing = false
 	local function setTopClearVisible(show)
