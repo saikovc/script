@@ -1,212 +1,6 @@
 --[[
-	Sora Library v1.0.5
+	Sora Library v1.0.6
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
-    Usage example: ------------------
-    local SoraLibrary = loadstring(game:HttpGet("https://raw.githubusercontent.com/saikovc/script/refs/heads/main/soralib%20testing.lua"))()
-
-local window = SoraLibrary:CreateWindow({
-	Title = "Sora UI",
-	SubTitle = "Full Showcase",
-	Theme = "Dark", -- Dark, Midnight, Nord, Rose, Emerald, Amber
-	ToggleKey = Enum.KeyCode.RightShift,
-	PageBlur = true,
-	ShowOpenButton = true,
-})
-
--- ==========================================
--- TAB 1: Main
--- ==========================================
-local mainTab = window:AddTab("Main")
-
-mainTab:AddSection("Player Controls")
-mainTab:AddLabel("Adjust movement and test core interactive elements below.")
-mainTab:AddParagraph({
-	Title = "Welcome to Sora Library",
-	Content = "Supports mouse and touch dragging, built-in themes, scoped page glass, and traffic-light window controls.",
-})
-
-local speedSlider = mainTab:AddSlider({
-	Name = "Walk Speed",
-	Description = "Sets your character's movement speed",
-	Min = 16,
-	Max = 100,
-	Default = 16,
-	Increment = 1,
-	Suffix = " st/s",
-	Flag = "WalkSpeed",
-	Callback = function(value)
-		local character = game.Players.LocalPlayer.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid.WalkSpeed = value
-		end
-	end,
-})
-
-mainTab:AddToggle({
-	Name = "Auto Sprint",
-	Description = "Boosts speed when toggled on",
-	Default = false,
-	Flag = "AutoSprint",
-	Callback = function(enabled)
-		speedSlider:Set(enabled and 32 or 16)
-	end,
-})
-
-mainTab:AddDropdown({
-	Name = "Target Zone",
-	Options = { "Spawn", "Arena", "SafeZone", "Lobby" },
-	Default = "Spawn",
-	Multi = false,
-	Flag = "TargetZone",
-	Callback = function(selected)
-		window:Notify({
-			Title = "Zone Selected",
-			Content = "Chosen zone: " .. tostring(selected),
-			Duration = 2.5,
-		})
-	end,
-})
-
-mainTab:AddDivider()
-
-mainTab:AddButton({
-	Name = "Reset Walk Speed",
-	Description = "Restores Walk Speed back to default (16)",
-	Callback = function()
-		speedSlider:Set(16)
-		window:Notify({
-			Title = "Reset Complete",
-			Content = "Walk Speed reset to 16.",
-			Duration = 2.5,
-		})
-	end,
-})
-
--- ==========================================
--- TAB 2: Features
--- ==========================================
-local featuresTab = window:AddTab("Features")
-
-featuresTab:AddSection("Inputs & Keybinds")
-
-featuresTab:AddInput({
-	Name = "Custom Tag",
-	Description = "Enter a label or note",
-	Default = "SoraPlayer",
-	Placeholder = "Type here...",
-	Numeric = false,
-	Flag = "CustomTag",
-	Callback = function(text, enterPressed)
-		if enterPressed then
-			window:Notify({
-				Title = "Tag Saved",
-				Content = "Saved tag: " .. text,
-				Duration = 2.5,
-			})
-		end
-	end,
-})
-
-featuresTab:AddInput({
-	Name = "Jump Power Input",
-	Description = "Numbers only",
-	Default = "50",
-	Placeholder = "Enter number",
-	Numeric = true,
-	Flag = "JumpPowerInput",
-	Callback = function(numText)
-		local num = tonumber(numText)
-		local character = game.Players.LocalPlayer.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if num and humanoid then
-			humanoid.UseJumpPower = true
-			humanoid.JumpPower = num
-		end
-	end,
-})
-
-featuresTab:AddKeybind({
-	Name = "Quick Notify Bind",
-	Description = "Press key to trigger a notification (Backspace clears)",
-	Default = Enum.KeyCode.F,
-	Flag = "QuickNotifyKey",
-	Callback = function(key)
-		window:Notify({
-			Title = "Keybind Triggered",
-			Content = "Pressed " .. key.Name,
-			Duration = 2.5,
-		})
-	end,
-	ChangedCallback = function(newKey)
-		window:Notify({
-			Title = "Keybind Updated",
-			Content = "New key: " .. (newKey and newKey.Name or "None"),
-			Duration = 2.5,
-		})
-	end,
-})
-
-featuresTab:AddDropdown({
-	Name = "Active Modules",
-	Options = { "Speed", "Jump", "Radar", "Trail" },
-	Default = { "Speed" },
-	Multi = true,
-	Flag = "ActiveModules",
-	Callback = function(selectedList)
-		print("Selected modules:", table.concat(selectedList, ", "))
-	end,
-})
-
-featuresTab:AddButton({
-	Name = "Jump to Settings Tab",
-	Description = "Switches directly to the third tab",
-	Callback = function()
-		window:SelectTab("Settings")
-	end,
-})
-
--- ==========================================
--- TAB 3: Settings
--- ==========================================
-local settingsTab = window:AddTab("Settings")
-
-settingsTab:AddSection("Appearance & Cleanup")
-
-settingsTab:AddThemePicker({
-	Name = "UI Theme",
-	Default = "Dark",
-	Flag = "SelectedTheme",
-	Callback = function(themeName)
-		window:Notify({
-			Title = "Theme Changed",
-			Content = "Switched to " .. tostring(themeName) .. " theme.",
-			Duration = 2.5,
-		})
-	end,
-})
-
-settingsTab:AddButton({
-	Name = "Test Notification",
-	Description = "Displays a sample notification banner",
-	Callback = function()
-		window:Notify({
-			Title = "Sora Library",
-			Content = "All controls and themes are working!",
-			Duration = 3.5,
-		})
-	end,
-})
-
-settingsTab:AddDivider()
-
-settingsTab:AddDestroyButton({
-	Name = "Destroy UI",
-	Description = "Removes Sora Library windows, opener, and notifications",
-	Callback = function()
-		print("Destroying Sora UI...")
-	end,
-})
 ]]
 
 local Players = game:GetService("Players")
@@ -217,6 +11,8 @@ local CoreGui = game:GetService("CoreGui")
 local Themes = {
 	Dark = {
 		Background = Color3.fromRGB(26, 27, 31),
+		GradStart = Color3.fromRGB(255, 255, 255),
+		GradEnd = Color3.fromRGB(165, 168, 180),
 		PageGlass = Color3.fromRGB(36, 38, 44),
 		Surface = Color3.fromRGB(255, 255, 255),
 		Stroke = Color3.fromRGB(255, 255, 255),
@@ -228,6 +24,8 @@ local Themes = {
 	},
 	Midnight = {
 		Background = Color3.fromRGB(16, 20, 32),
+		GradStart = Color3.fromRGB(190, 212, 255),
+		GradEnd = Color3.fromRGB(92, 122, 196),
 		PageGlass = Color3.fromRGB(24, 30, 48),
 		Surface = Color3.fromRGB(210, 224, 255),
 		Stroke = Color3.fromRGB(145, 175, 255),
@@ -239,6 +37,8 @@ local Themes = {
 	},
 	Nord = {
 		Background = Color3.fromRGB(28, 33, 43),
+		GradStart = Color3.fromRGB(216, 236, 244),
+		GradEnd = Color3.fromRGB(110, 158, 178),
 		PageGlass = Color3.fromRGB(38, 45, 58),
 		Surface = Color3.fromRGB(236, 239, 244),
 		Stroke = Color3.fromRGB(136, 192, 208),
@@ -250,6 +50,8 @@ local Themes = {
 	},
 	Rose = {
 		Background = Color3.fromRGB(30, 20, 26),
+		GradStart = Color3.fromRGB(255, 210, 232),
+		GradEnd = Color3.fromRGB(205, 86, 148),
 		PageGlass = Color3.fromRGB(44, 29, 38),
 		Surface = Color3.fromRGB(255, 235, 244),
 		Stroke = Color3.fromRGB(244, 114, 182),
@@ -261,6 +63,8 @@ local Themes = {
 	},
 	Emerald = {
 		Background = Color3.fromRGB(17, 29, 25),
+		GradStart = Color3.fromRGB(185, 252, 224),
+		GradEnd = Color3.fromRGB(38, 166, 120),
 		PageGlass = Color3.fromRGB(25, 42, 36),
 		Surface = Color3.fromRGB(220, 252, 238),
 		Stroke = Color3.fromRGB(52, 211, 153),
@@ -272,6 +76,8 @@ local Themes = {
 	},
 	Amber = {
 		Background = Color3.fromRGB(30, 25, 18),
+		GradStart = Color3.fromRGB(255, 236, 178),
+		GradEnd = Color3.fromRGB(214, 142, 28),
 		PageGlass = Color3.fromRGB(44, 37, 26),
 		Surface = Color3.fromRGB(254, 243, 199),
 		Stroke = Color3.fromRGB(251, 191, 36),
@@ -283,6 +89,8 @@ local Themes = {
 	},
 	Synthwave = {
 		Background = Color3.fromRGB(24, 14, 38),
+		GradStart = Color3.fromRGB(255, 118, 214),
+		GradEnd = Color3.fromRGB(64, 224, 255),
 		PageGlass = Color3.fromRGB(36, 21, 56),
 		Surface = Color3.fromRGB(245, 225, 255),
 		Stroke = Color3.fromRGB(255, 85, 200),
@@ -294,6 +102,8 @@ local Themes = {
 	},
 	Dracula = {
 		Background = Color3.fromRGB(40, 42, 54),
+		GradStart = Color3.fromRGB(218, 192, 255),
+		GradEnd = Color3.fromRGB(255, 121, 198),
 		PageGlass = Color3.fromRGB(52, 55, 70),
 		Surface = Color3.fromRGB(248, 248, 242),
 		Stroke = Color3.fromRGB(189, 147, 249),
@@ -305,6 +115,8 @@ local Themes = {
 	},
 	Catppuccin = {
 		Background = Color3.fromRGB(30, 30, 46),
+		GradStart = Color3.fromRGB(224, 198, 255),
+		GradEnd = Color3.fromRGB(137, 180, 250),
 		PageGlass = Color3.fromRGB(40, 40, 60),
 		Surface = Color3.fromRGB(205, 214, 244),
 		Stroke = Color3.fromRGB(203, 166, 247),
@@ -316,6 +128,8 @@ local Themes = {
 	},
 	TokyoNight = {
 		Background = Color3.fromRGB(22, 22, 30),
+		GradStart = Color3.fromRGB(168, 198, 255),
+		GradEnd = Color3.fromRGB(158, 126, 242),
 		PageGlass = Color3.fromRGB(30, 32, 44),
 		Surface = Color3.fromRGB(192, 202, 245),
 		Stroke = Color3.fromRGB(122, 162, 247),
@@ -327,6 +141,8 @@ local Themes = {
 	},
 	Sunset = {
 		Background = Color3.fromRGB(36, 18, 22),
+		GradStart = Color3.fromRGB(255, 186, 120),
+		GradEnd = Color3.fromRGB(224, 72, 108),
 		PageGlass = Color3.fromRGB(52, 26, 30),
 		Surface = Color3.fromRGB(255, 232, 214),
 		Stroke = Color3.fromRGB(255, 126, 95),
@@ -338,6 +154,8 @@ local Themes = {
 	},
 	Ocean = {
 		Background = Color3.fromRGB(12, 26, 36),
+		GradStart = Color3.fromRGB(130, 236, 255),
+		GradEnd = Color3.fromRGB(24, 118, 178),
 		PageGlass = Color3.fromRGB(18, 38, 52),
 		Surface = Color3.fromRGB(214, 244, 255),
 		Stroke = Color3.fromRGB(34, 211, 238),
@@ -355,7 +173,7 @@ for k, v in pairs(Themes.Dark) do
 end
 
 local Library = {
-	Version = "1.0.5",
+	Version = "1.0.6",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -387,8 +205,6 @@ local MouseButton1 = Enum.UserInputType.MouseButton1
 local Touch = Enum.UserInputType.Touch
 
 local activeWindows = {}
-local notificationGui
-local notificationHolder
 local notificationCount = 0
 local themedObjects = {}
 
@@ -441,11 +257,59 @@ local function bindTheme(instance, prop, themeKey, duration)
 	})
 end
 
+local function applyThemeGradient(gradient, duration)
+	if not gradient or not gradient.Parent then
+		return
+	end
+	local startColor = Theme.GradStart or Color3.fromRGB(255, 255, 255)
+	local endColor = Theme.GradEnd or Color3.fromRGB(176, 178, 188)
+	local targetSeq = ColorSequence.new(startColor, endColor)
+	if duration and duration > 0 then
+		local currentSeq = gradient.Color
+		local proxy = Instance.new("Color3Value")
+		proxy.Value = currentSeq.Keypoints[1].Value
+		local endProxy = Instance.new("Color3Value")
+		endProxy.Value = currentSeq.Keypoints[#currentSeq.Keypoints].Value
+
+		local function sync()
+			if gradient and gradient.Parent then
+				gradient.Color = ColorSequence.new(proxy.Value, endProxy.Value)
+			end
+		end
+
+		local t1 = tween(proxy, duration, { Value = startColor }, Enum.EasingStyle.Quad)
+		local t2 = tween(endProxy, duration, { Value = endColor }, Enum.EasingStyle.Quad)
+		local conn = proxy:GetPropertyChangedSignal("Value"):Connect(sync)
+		local conn2 = endProxy:GetPropertyChangedSignal("Value"):Connect(sync)
+		if t1 then
+			t1.Completed:Connect(function()
+				conn:Disconnect()
+				conn2:Disconnect()
+				proxy:Destroy()
+				endProxy:Destroy()
+				if gradient and gradient.Parent then
+					gradient.Color = targetSeq
+				end
+			end)
+		else
+			conn:Disconnect()
+			conn2:Disconnect()
+			proxy:Destroy()
+			endProxy:Destroy()
+			gradient.Color = targetSeq
+		end
+	else
+		gradient.Color = targetSeq
+	end
+end
+
 local function applyThemeToAll()
 	for i = #themedObjects, 1, -1 do
 		local item = themedObjects[i]
 		if not item.Instance or not item.Instance.Parent then
 			table.remove(themedObjects, i)
+		elseif item.Property == "ThemeGradient" and item.Instance:IsA("UIGradient") then
+			applyThemeGradient(item.Instance, item.Duration)
 		else
 			local color = Theme[item.Key]
 			if color then
@@ -762,6 +626,80 @@ local function rowHeightFor(config)
 	return config.Description and ROW_HEIGHT_WITH_DESCRIPTION or ROW_HEIGHT
 end
 
+local function animateElementVisibility(instance, show, onComplete)
+	if not instance or not instance.Parent then
+		return
+	end
+	local uiScale = instance:FindFirstChildOfClass("UIScale")
+	if not uiScale then
+		uiScale = Instance.new("UIScale")
+		uiScale.Scale = show and 0.86 or 1
+		uiScale.Parent = instance
+	end
+
+	local stroke = instance:FindFirstChildOfClass("UIStroke")
+
+	if show then
+		instance.Visible = true
+		uiScale.Scale = 0.84
+		if instance:IsA("GuiObject") and instance.BackgroundTransparency < 1 then
+			instance.BackgroundTransparency = math.min(instance.BackgroundTransparency + 0.14, 1)
+		end
+		if stroke then
+			stroke.Transparency = 1
+		end
+		local t1 = tween(uiScale, 0.24, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		if stroke then
+			tween(stroke, 0.2, { Transparency = STROKE_IDLE }, Enum.EasingStyle.Quad)
+		end
+		if instance:IsA("TextLabel") or instance:IsA("TextButton") then
+			local prevTrans = instance.TextTransparency
+			instance.TextTransparency = 1
+			tween(instance, 0.2, { TextTransparency = prevTrans }, Enum.EasingStyle.Quad)
+		end
+		if t1 then
+			t1.Completed:Connect(function()
+				if onComplete then
+					onComplete()
+				end
+			end)
+		elseif onComplete then
+			onComplete()
+		end
+	else
+		if not instance.Visible then
+			if onComplete then
+				onComplete()
+			end
+			return
+		end
+		local t1 = tween(uiScale, 0.16, { Scale = 0.85 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		if stroke then
+			tween(stroke, 0.15, { Transparency = 1 }, Enum.EasingStyle.Quad)
+		end
+		if t1 then
+			t1.Completed:Connect(function()
+				if instance and instance.Parent then
+					instance.Visible = false
+					uiScale.Scale = 1
+					if stroke then
+						stroke.Transparency = STROKE_IDLE
+					end
+				end
+				if onComplete then
+					onComplete()
+				end
+			end)
+		else
+			instance.Visible = false
+			uiScale.Scale = 1
+			if onComplete then
+				onComplete()
+			end
+		end
+	end
+end
+
 local function finishElement(element, instance, searchText, isSearchBar)
 	element.Instance = instance
 
@@ -775,7 +713,7 @@ local function finishElement(element, instance, searchText, isSearchBar)
 		if not isSearchBar then
 			element._visibleByUser = flag
 		end
-		instance.Visible = flag
+		animateElementVisibility(instance, flag)
 	end
 
 	function element:Destroy()
@@ -819,21 +757,34 @@ function Tab:ApplySearch(query)
 		return
 	end
 
+	self._searchToken = (self._searchToken or 0) + 1
+	local currentToken = self._searchToken
+	local anyChanged = false
+
 	for _, entry in ipairs(self._searchable) do
 		local elem = entry.Element
 		if elem and elem.Instance and elem.Instance.Parent then
+			local shouldShow
 			if not elem._visibleByUser then
-				elem.Instance.Visible = false
+				shouldShow = false
 			elseif term == "" then
-				elem.Instance.Visible = true
+				shouldShow = true
 			else
-				local match = string.find(entry.Keywords, term, 1, true) ~= nil
-				elem.Instance.Visible = match
+				shouldShow = string.find(entry.Keywords, term, 1, true) ~= nil
+			end
+
+			if elem.Instance.Visible ~= shouldShow then
+				anyChanged = true
+				animateElementVisibility(elem.Instance, shouldShow, function()
+					if self._searchToken == currentToken and self._updateCanvas then
+						self._updateCanvas()
+					end
+				end)
 			end
 		end
 	end
 
-	if self._updateCanvas then
+	if anyChanged and self._updateCanvas then
 		self._updateCanvas()
 	end
 end
@@ -881,6 +832,7 @@ function Tab:AddSearch(first)
 	bindTheme(searchBox, "TextColor3", "Text")
 	bindTheme(searchBox, "PlaceholderColor3", "SubText")
 
+	local clearScale = create("UIScale", { Scale = 0.5 })
 	local clearBtn = create("TextButton", {
 		Name = "ClearSearch",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -895,13 +847,41 @@ function Tab:AddSearch(first)
 		AutoButtonColor = false,
 		Visible = false,
 		Parent = card,
-	}, { corner(6) })
+	}, { corner(6), clearScale })
 	bindTheme(clearBtn, "BackgroundColor3", "Surface")
 	bindTheme(clearBtn, "TextColor3", "SubText")
 
+	local clearShowing = false
+	local function setClearVisible(show)
+		if clearShowing == show then
+			return
+		end
+		clearShowing = show
+		if show then
+			clearBtn.Visible = true
+			clearScale.Scale = 0.5
+			clearBtn.BackgroundTransparency = 1
+			clearBtn.TextTransparency = 1
+			tween(clearScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			tween(clearBtn, 0.18, { BackgroundTransparency = 0.9, TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		else
+			tween(clearScale, 0.14, { Scale = 0.5 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			local anim = tween(clearBtn, 0.14, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad)
+			if anim then
+				anim.Completed:Connect(function()
+					if not clearShowing and clearBtn and clearBtn.Parent then
+						clearBtn.Visible = false
+					end
+				end)
+			else
+				clearBtn.Visible = false
+			end
+		end
+	end
+
 	local function syncSearch()
 		local text = searchBox.Text
-		clearBtn.Visible = #text > 0
+		setClearVisible(#text > 0)
 		self:ApplySearch(text)
 		safeCall(config.Callback, text)
 	end
@@ -1875,58 +1855,24 @@ function Tab:AddKeybind(first, second)
 end
 
 ----------------------------------------------------------------------
--- Notifications
+-- Notifications (Inside UI, Bottom-Center, Older Stacked Above Newer)
 ----------------------------------------------------------------------
 
-local function getNotificationHolder()
-	if notificationGui and notificationGui.Parent and notificationHolder and notificationHolder.Parent then
-		return notificationHolder
-	end
-
-	local parent = getSafeGuiParent()
-	notificationGui = create("ScreenGui", {
-		Name = "SoraLibrary_Notifications",
-		ResetOnSpawn = false,
-		IgnoreGuiInset = true,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		DisplayOrder = 200,
-		Parent = parent,
-	})
-
-	notificationHolder = create("Frame", {
-		Name = "Holder",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -14, 1, -14),
-		Size = UDim2.new(1, -28, 1, -28),
-		BackgroundTransparency = 1,
-		Parent = notificationGui,
-	}, {
-		create("UISizeConstraint", { MaxSize = Vector2.new(300, math.huge) }),
-		create("UIListLayout", {
-			Padding = UDim.new(0, 8),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			VerticalAlignment = Enum.VerticalAlignment.Bottom,
-			HorizontalAlignment = Enum.HorizontalAlignment.Right,
-		}),
-	})
-
-	return notificationHolder
-end
-
-function Library:Notify(first, second)
+local function createNotificationInHolder(holder, first, second)
 	local config = typeof(first) == "table" and first or { Title = first, Content = second }
 	local duration = tonumber(config.Duration) or 4
-	local holder = getNotificationHolder()
-	local hiddenPosition = UDim2.new(1, 60, 0, 0)
+	local hiddenPosition = UDim2.new(0, 0, 0, 28)
 
 	notificationCount += 1
+	-- Larger LayoutOrder sits lower; smaller LayoutOrder sits higher (older above newer)
+	local stackOrder = 1000000 - notificationCount
 
 	local wrapper = create("Frame", {
 		Name = "Notification",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = notificationCount,
+		LayoutOrder = stackOrder,
 		Parent = holder,
 	})
 
@@ -1943,7 +1889,7 @@ function Library:Notify(first, second)
 		FontFace = Fonts.Medium,
 		Text = tostring(config.Title or "Notification"),
 		TextColor3 = Theme.Text,
-		TextSize = 14,
+		TextSize = 13,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 1,
@@ -1957,7 +1903,7 @@ function Library:Notify(first, second)
 		FontFace = Fonts.Regular,
 		Text = tostring(config.Content or config.Description or ""),
 		TextColor3 = Theme.SubText,
-		TextSize = 13,
+		TextSize = 12,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Visible = (config.Content or config.Description) ~= nil,
@@ -1973,30 +1919,33 @@ function Library:Notify(first, second)
 	}, { pill(), progress })
 	bindTheme(track, "BackgroundColor3", "Stroke")
 
+	local cardScale = create("UIScale", { Scale = 0.92 })
 	local card = create("Frame", {
 		Position = hiddenPosition,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = 0.08,
 		Parent = wrapper,
 	}, {
 		corner(10),
-		border(0.82, "Stroke"),
+		border(0.75, "Stroke"),
+		cardScale,
 		create("UIPadding", {
-			PaddingTop = UDim.new(0, 12),
-			PaddingBottom = UDim.new(0, 12),
-			PaddingLeft = UDim.new(0, 14),
-			PaddingRight = UDim.new(0, 14),
+			PaddingTop = UDim.new(0, 10),
+			PaddingBottom = UDim.new(0, 10),
+			PaddingLeft = UDim.new(0, 12),
+			PaddingRight = UDim.new(0, 12),
 		}),
-		create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
+		create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 		titleLbl,
 		contentLbl,
 		track,
 	})
 	bindTheme(card, "BackgroundColor3", "Background")
 
-	tween(card, 0.5, { Position = UDim2.new(0, 0, 0, 0) })
+	tween(card, 0.38, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	tween(cardScale, 0.38, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	tween(progress, duration, { Size = UDim2.new(0, 0, 1, 0) }, Enum.EasingStyle.Linear)
 
 	local dismissed = false
@@ -2005,7 +1954,8 @@ function Library:Notify(first, second)
 			return
 		end
 		dismissed = true
-		local animation = tween(card, 0.35, { Position = hiddenPosition }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+		tween(cardScale, 0.25, { Scale = 0.9 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local animation = tween(card, 0.3, { Position = hiddenPosition, BackgroundTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 		if animation then
 			animation.Completed:Connect(function()
 				if wrapper and wrapper.Parent then
@@ -2020,6 +1970,14 @@ function Library:Notify(first, second)
 	task.delay(duration, dismiss)
 
 	return { Dismiss = dismiss }
+end
+
+function Library:Notify(first, second)
+	local targetWindow = activeWindows[#activeWindows]
+	if targetWindow and targetWindow._notificationHolder then
+		return targetWindow:Notify(first, second)
+	end
+	return { Dismiss = function() end }
 end
 
 ----------------------------------------------------------------------
@@ -2060,11 +2018,6 @@ function Library:DestroyAll()
 		end
 	end
 	table.clear(activeWindows)
-	if notificationGui and notificationGui.Parent then
-		notificationGui:Destroy()
-		notificationGui = nil
-		notificationHolder = nil
-	end
 end
 
 ----------------------------------------------------------------------
@@ -2211,6 +2164,7 @@ function Window:AddTab(first)
 		_order = 0,
 		_hover = false,
 		_searchable = {},
+		_searchToken = 0,
 		_updateCanvas = updateCanvas,
 	}, Tab)
 
@@ -2431,8 +2385,11 @@ function Window:SetMinimized(minimized)
 	}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 end
 
-function Window:Notify(...)
-	return Library:Notify(...)
+function Window:Notify(first, second)
+	if not self._notificationHolder then
+		return { Dismiss = function() end }
+	end
+	return createNotificationInHolder(self._notificationHolder, first, second)
 end
 
 function Window:Destroy()
@@ -2532,6 +2489,15 @@ function Library:CreateWindow(config)
 		}, { corner(14 + layer * 4) })
 	end
 
+	local mainGradient = create("UIGradient", {
+		Rotation = 55,
+		Color = ColorSequence.new(
+			Theme.GradStart or Color3.fromRGB(255, 255, 255),
+			Theme.GradEnd or Color3.fromRGB(176, 178, 188)
+		),
+	})
+	bindTheme(mainGradient, "ThemeGradient", "GradStart")
+
 	local main = create("Frame", {
 		Name = "Main",
 		Size = UDim2.new(1, 0, 1, 0),
@@ -2543,10 +2509,7 @@ function Library:CreateWindow(config)
 		Parent = body,
 	}, {
 		corner(14),
-		create("UIGradient", {
-			Rotation = 55,
-			Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(176, 178, 188)),
-		}),
+		mainGradient,
 		create("UIStroke", {
 			Color = Theme.Stroke,
 			Transparency = 0.68,
@@ -2753,6 +2716,26 @@ function Library:CreateWindow(config)
 		Parent = main,
 	})
 
+	-- In-window bottom-center notification stack: older stacked above newer
+	local notificationHolder = create("Frame", {
+		Name = "InWindowNotifications",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -12),
+		Size = UDim2.new(1, -24, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 15,
+		Parent = main,
+	}, {
+		create("UISizeConstraint", { MaxSize = UDim2.new(320, 220) }),
+		create("UIListLayout", {
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Top,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+	})
+
 	-- Floating button that reopens a hidden window (essential on touch devices)
 	local openerScale = create("UIScale", { Scale = 0.01 })
 	local opener = create("TextButton", {
@@ -2785,6 +2768,7 @@ function Library:CreateWindow(config)
 		_body = body,
 		_scale = scale,
 		_pages = pages,
+		_notificationHolder = notificationHolder,
 		_tabScroll = tabScroll,
 		_tabList = tabList,
 		_highlight = highlight,
