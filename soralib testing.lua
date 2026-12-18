@@ -726,6 +726,40 @@ local function drawChevron(parent, rotation, colorKey)
 	return holder
 end
 
+local function drawSideArrow(parent, pointingLeft, colorKey)
+	-- Pointing right ('>') when pointingLeft == false; pointing left ('<') when pointingLeft == true
+	local holder = create("Frame", {
+		Name = "SideArrow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		Size = UDim2.fromOffset(10, 16),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	})
+	local dir = pointingLeft and -1 or 1
+	local topBar = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, -3.5),
+		Size = UDim2.fromOffset(8, 2),
+		Rotation = 45 * dir,
+		BackgroundColor3 = Theme[colorKey or "Text"],
+		Parent = holder,
+	}, { pill() })
+	bindTheme(topBar, "BackgroundColor3", colorKey or "Text")
+
+	local botBar = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 3.5),
+		Size = UDim2.fromOffset(8, 2),
+		Rotation = -45 * dir,
+		BackgroundColor3 = Theme[colorKey or "Text"],
+		Parent = holder,
+	}, { pill() })
+	bindTheme(botBar, "BackgroundColor3", colorKey or "Text")
+
+	return holder, topBar, botBar
+end
+
 ----------------------------------------------------------------------
 -- Element building blocks
 ----------------------------------------------------------------------
@@ -2426,6 +2460,17 @@ function Window:SelectTab(target, instant)
 	tab._updateCanvas()
 end
 
+function Window:_syncSidebarArrow(open, instant)
+	local dur = instant and 0 or 0.2
+	local dir = open and 1 or -1
+	if self._sidebarToggleTop then
+		tween(self._sidebarToggleTop, dur, { Rotation = 45 * dir }, Enum.EasingStyle.Quad)
+	end
+	if self._sidebarToggleBot then
+		tween(self._sidebarToggleBot, dur, { Rotation = -45 * dir }, Enum.EasingStyle.Quad)
+	end
+end
+
 function Window:SetSidebarOpen(open)
 	open = open and true or false
 	if self._sidebarOpen == open then
@@ -2448,17 +2493,14 @@ function Window:SetSidebarOpen(open)
 		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 	end
 	if self._sidebarToggle then
-		local toggleX = open and baseWidth or 12
+		-- When expanded: '>' sits on sidebar divider; when collapsed: '<' moves left
+		local targetX = open and baseWidth or 10
 		tween(self._sidebarToggle, dur, {
-			Position = UDim2.new(0, toggleX, 0.5, 0),
+			Position = UDim2.new(0, targetX, 0.5, TOPBAR_HEIGHT / 2),
 		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 	end
-	if self._sidebarToggleChevron then
-		-- Expanded: '>' (0 deg) to collapse; Collapsed: '<' (180 deg) to expand
-		tween(self._sidebarToggleChevron, 0.2, {
-			Rotation = open and 0 or 180,
-		}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	end
+	self:_syncSidebarArrow(open, false)
+
 	if self._pages then
 		local pageOffset = open and (width + 1) or 0
 		tween(self._pages, dur, {
@@ -2586,7 +2628,7 @@ function Window:SetMinimized(minimized)
 		tween(self._topDivider, 0.16, { BackgroundTransparency = minimized and 1 or 0.92 }, Enum.EasingStyle.Quad)
 	end
 	if self._sidebarToggle then
-		tween(self._sidebarToggle, 0.16, { BackgroundTransparency = minimized and 1 or 0.16 }, Enum.EasingStyle.Quad)
+		self._sidebarToggle.Visible = not minimized
 	end
 	if self._sidebarDivider then
 		tween(self._sidebarDivider, 0.16, { BackgroundTransparency = (minimized or not self._sidebarOpen) and 1 or 0.92 }, Enum.EasingStyle.Quad)
@@ -3122,41 +3164,33 @@ function Library:CreateWindow(config)
 	})
 	bindTheme(sidebarDivider, "BackgroundColor3", "Stroke")
 
-	-- Built-in sidebar toggle button on the divider line between buttons and sidebar/pages
-	local sidebarToggleStroke = border(0.75, "Stroke")
+	-- Bare '>' / '<' arrow in the vertical middle along the sidebar divider, no background/corner/stroke
 	local sidebarToggle = create("TextButton", {
 		Name = "SidebarToggle",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 132, 0.5, 0),
-		Size = UDim2.fromOffset(22, 22),
-		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.16,
+		Position = UDim2.new(0, 132, 0.5, TOPBAR_HEIGHT / 2),
+		Size = UDim2.fromOffset(16, 28),
+		BackgroundTransparency = 1,
 		Text = "",
 		AutoButtonColor = false,
-		ZIndex = 6,
-		Parent = topBar,
-	}, {
-		corner(6),
-		sidebarToggleStroke,
+		ZIndex = 8,
+		Parent = main,
 	})
-	bindTheme(sidebarToggle, "BackgroundColor3", "Background")
-
-	-- '>' when expanded (collapse), rotates 180 deg to '<' when collapsed (expand)
-	local sidebarToggleChevron = drawChevron(sidebarToggle, 0, "Text")
-	sidebarToggleChevron.Position = UDim2.new(0.5, 0, 0.5, 0)
+	local _, sidebarToggleTop, sidebarToggleBot = drawSideArrow(sidebarToggle, false, "SubText")
 
 	sidebarToggle.InputBegan:Connect(function(input)
 		if input.UserInputType == MouseMovement then
-			tween(sidebarToggle, 0.1, { BackgroundTransparency = 0.04 }, Enum.EasingStyle.Quad)
-			tween(sidebarToggleStroke, 0.1, { Transparency = 0.35 }, Enum.EasingStyle.Quad)
+			tween(sidebarToggleTop, 0.1, { BackgroundColor3 = Theme.Text }, Enum.EasingStyle.Quad)
+			tween(sidebarToggleBot, 0.1, { BackgroundColor3 = Theme.Text }, Enum.EasingStyle.Quad)
 		elseif isPress(input) then
-			tween(sidebarToggle, 0.08, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+			tween(sidebarToggle, 0.07, { Size = UDim2.fromOffset(14, 24) }, Enum.EasingStyle.Quad)
 		end
 	end)
 	sidebarToggle.InputEnded:Connect(function(input)
 		if input.UserInputType == MouseMovement or isPress(input) then
-			tween(sidebarToggle, 0.12, { BackgroundTransparency = 0.16 }, Enum.EasingStyle.Quad)
-			tween(sidebarToggleStroke, 0.12, { Transparency = 0.75 }, Enum.EasingStyle.Quad)
+			tween(sidebarToggleTop, 0.12, { BackgroundColor3 = Theme.SubText }, Enum.EasingStyle.Quad)
+			tween(sidebarToggleBot, 0.12, { BackgroundColor3 = Theme.SubText }, Enum.EasingStyle.Quad)
+			tween(sidebarToggle, 0.1, { Size = UDim2.fromOffset(16, 28) }, Enum.EasingStyle.Quad)
 		end
 	end)
 
@@ -3252,7 +3286,8 @@ function Library:CreateWindow(config)
 		_sidebarWidth = 132,
 		_sidebarOpen = true,
 		_sidebarToggle = sidebarToggle,
-		_sidebarToggleChevron = sidebarToggleChevron,
+		_sidebarToggleTop = sidebarToggleTop,
+		_sidebarToggleBot = sidebarToggleBot,
 		_pages = pages,
 		_notificationHolder = notificationHolder,
 		_outsideNotificationHolder = outsideNotificationHolder,
@@ -3349,9 +3384,9 @@ function Library:CreateWindow(config)
 		local width = math.clamp(wantedSize.X, 260, math.max(view.X - 20, 260))
 		local height = math.clamp(wantedSize.Y, 200, math.max(view.Y - 20, 200))
 		local sidebarWidth = width < 420 and 106 or 132
-		local titleWidth = width < 420 and 92 or 124
+		local titleWidth = width < 420 and 105 or 140
 		local searchX = 14 + titleWidth + 8
-		local searchWidth = math.max(width - searchX - 84, 58)
+		local searchWidth = math.max(width - searchX - 80, 65)
 		local activeSidebarWidth = window._sidebarOpen and sidebarWidth or 0
 
 		window._sidebarWidth = sidebarWidth
@@ -3363,8 +3398,8 @@ function Library:CreateWindow(config)
 		sidebar.Size = UDim2.new(0, activeSidebarWidth, 1, -TOPBAR_HEIGHT)
 		sidebarDivider.Position = UDim2.new(0, activeSidebarWidth, 0, TOPBAR_HEIGHT)
 		sidebarDivider.BackgroundTransparency = (window._minimized or not window._sidebarOpen) and 1 or 0.92
-		sidebarToggle.Position = UDim2.new(0, window._sidebarOpen and sidebarWidth or 12, 0.5, 0)
-		sidebarToggleChevron.Rotation = window._sidebarOpen and 0 or 180
+		sidebarToggle.Position = UDim2.new(0, window._sidebarOpen and sidebarWidth or 10, 0.5, TOPBAR_HEIGHT / 2)
+		window:_syncSidebarArrow(window._sidebarOpen, true)
 		local pageOffset = window._sidebarOpen and (activeSidebarWidth + 1) or 0
 		pages.Position = UDim2.new(0, pageOffset, 0, TOPBAR_HEIGHT)
 		pages.Size = UDim2.new(1, -pageOffset, 1, -TOPBAR_HEIGHT)
