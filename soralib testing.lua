@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.1.0
-	A sleek glass-style UI library for Roblox.
+	Sora Library v1.1.1
+	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.1.0")
+print("loaded 1.1.1")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -329,7 +329,7 @@ for k, v in pairs(Themes.Catppuccin) do
 end
 
 local Library = {
-	Version = "1.0.9",
+	Version = "1.1.1",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -347,7 +347,7 @@ local TOPBAR_HEIGHT = 46
 local TAB_HEIGHT = 34
 local TAB_GAP = 4
 local TAB_PADDING = 8
-local PROFILE_HEIGHT = 46
+local PROFILE_HEIGHT = 38
 local ROW_HEIGHT = 42
 local ROW_HEIGHT_WITH_DESCRIPTION = 58
 
@@ -702,19 +702,6 @@ end
 ----------------------------------------------------------------------
 -- Small drawn glyphs
 ----------------------------------------------------------------------
-
-local function drawBar(parent, width, height, rotation, yOffset, colorKey)
-	local bar = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, yOffset or 0),
-		Size = UDim2.fromOffset(width, height),
-		Rotation = rotation or 0,
-		BackgroundColor3 = Theme[colorKey or "Text"],
-		Parent = parent,
-	}, { pill() })
-	bindTheme(bar, "BackgroundColor3", colorKey or "Text")
-	return bar
-end
 
 local function drawChevron(parent, rotation)
 	local holder = create("Frame", {
@@ -2439,6 +2426,45 @@ function Window:SelectTab(target, instant)
 	tab._updateCanvas()
 end
 
+function Window:SetSidebarOpen(open)
+	open = open and true or false
+	if self._sidebarOpen == open then
+		return
+	end
+	self._sidebarOpen = open
+
+	local width = open and (self._sidebarWidth or 132) or 0
+	local dur = 0.24
+
+	if self._sidebar then
+		self._sidebar.Visible = true
+		tween(self._sidebar, dur, { Size = UDim2.new(0, width, 1, -TOPBAR_HEIGHT) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	end
+	if self._sidebarDivider then
+		tween(self._sidebarDivider, dur, {
+			Position = UDim2.new(0, width, 0, TOPBAR_HEIGHT),
+			BackgroundTransparency = open and 0.92 or 1,
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	end
+	if self._pages then
+		local pageOffset = open and (width + 1) or 0
+		tween(self._pages, dur, {
+			Position = UDim2.new(0, pageOffset, 0, TOPBAR_HEIGHT),
+			Size = UDim2.new(1, -pageOffset, 1, -TOPBAR_HEIGHT),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	end
+
+	task.delay(dur + 0.02, function()
+		if not self._sidebarOpen and self._sidebar then
+			self._sidebar.Visible = false
+		end
+	end)
+end
+
+function Window:ToggleSidebar()
+	self:SetSidebarOpen(not self._sidebarOpen)
+end
+
 function Window:SetVisible(visible)
 	visible = visible and true or false
 	if self._visible == visible then
@@ -2451,7 +2477,7 @@ function Window:SetVisible(visible)
 
 	if visible then
 		root.Visible = true
-		local animation = tween(scale, 0.45, { Scale = 1 })
+		local animation = tween(scale, 0.35, { Scale = 1 })
 		if animation then
 			animation.Completed:Connect(function()
 				if self._visible and self._current then
@@ -2460,7 +2486,7 @@ function Window:SetVisible(visible)
 			end)
 		end
 
-		local hide = tween(openerScale, 0.25, { Scale = 0.01 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local hide = tween(openerScale, 0.18, { Scale = 0.01 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		if hide then
 			hide.Completed:Connect(function()
 				if self._visible then
@@ -2471,7 +2497,7 @@ function Window:SetVisible(visible)
 			opener.Visible = false
 		end
 	else
-		local animation = tween(scale, 0.3, { Scale = 0.01 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+		local animation = tween(scale, 0.24, { Scale = 0.01 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
 		if animation then
 			animation.Completed:Connect(function()
 				if not self._visible then
@@ -2484,7 +2510,7 @@ function Window:SetVisible(visible)
 
 		if self._showOpener then
 			opener.Visible = true
-			tween(openerScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+			tween(openerScale, 0.28, { Scale = 1 }, Enum.EasingStyle.Back)
 		end
 	end
 end
@@ -2514,23 +2540,23 @@ function Window:SetMinimized(minimized)
 				greenStroke.Transparency = 1
 			end
 
-			tween(greenBtn, 0.32, {
+			tween(greenBtn, 0.18, {
 				Position = UDim2.new(1, -58, 0.5, 0),
 				BackgroundTransparency = 0.1,
 			}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			tween(greenScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			tween(greenScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			if greenStroke then
-				tween(greenStroke, 0.25, { Transparency = 0.65 }, Enum.EasingStyle.Quad)
+				tween(greenStroke, 0.14, { Transparency = 0.65 }, Enum.EasingStyle.Quad)
 			end
 		else
-			tween(greenBtn, 0.22, {
+			tween(greenBtn, 0.14, {
 				Position = UDim2.new(1, -46, 0.5, 0),
 				BackgroundTransparency = 1,
 			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			if greenStroke then
-				tween(greenStroke, 0.18, { Transparency = 1 }, Enum.EasingStyle.Quad)
+				tween(greenStroke, 0.12, { Transparency = 1 }, Enum.EasingStyle.Quad)
 			end
-			local hideAnim = tween(greenScale, 0.22, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			local hideAnim = tween(greenScale, 0.15, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 			if hideAnim then
 				hideAnim.Completed:Connect(function()
 					if not self._minimized then
@@ -2544,13 +2570,13 @@ function Window:SetMinimized(minimized)
 	end
 
 	if self._topDivider then
-		tween(self._topDivider, 0.3, { BackgroundTransparency = minimized and 1 or 0.92 }, Enum.EasingStyle.Quad)
+		tween(self._topDivider, 0.16, { BackgroundTransparency = minimized and 1 or 0.92 }, Enum.EasingStyle.Quad)
 	end
 	if self._sidebarDivider then
-		tween(self._sidebarDivider, 0.3, { BackgroundTransparency = minimized and 1 or 0.92 }, Enum.EasingStyle.Quad)
+		tween(self._sidebarDivider, 0.16, { BackgroundTransparency = (minimized or not self._sidebarOpen) and 1 or 0.92 }, Enum.EasingStyle.Quad)
 	end
 
-	tween(self._body, 0.45, {
+	tween(self._body, 0.26, {
 		Size = minimized and UDim2.new(1, 0, 0, TOPBAR_HEIGHT) or UDim2.new(1, 0, 1, 0),
 	}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 end
@@ -2585,7 +2611,7 @@ function Window:Destroy()
 		return
 	end
 
-	local fadeDuration = 0.85
+	local fadeDuration = 0.65
 	if self._scale then
 		tween(self._scale, fadeDuration, { Scale = 0.94 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	end
@@ -2593,30 +2619,29 @@ function Window:Destroy()
 		tween(self._openerScale, fadeDuration, { Scale = 0.88 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	end
 
-	local lastTween
 	local function fadeInstance(obj)
 		if obj:IsA("GuiObject") then
 			if obj.BackgroundTransparency < 1 then
-				lastTween = tween(obj, fadeDuration, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+				tween(obj, fadeDuration, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			end
 			if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
 				if obj.TextTransparency < 1 then
-					lastTween = tween(obj, fadeDuration, { TextTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+					tween(obj, fadeDuration, { TextTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 				end
 			end
 			if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
 				if obj.ImageTransparency < 1 then
-					lastTween = tween(obj, fadeDuration, { ImageTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+					tween(obj, fadeDuration, { ImageTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 				end
 			end
 			if obj:IsA("ScrollingFrame") then
 				if obj.ScrollBarImageTransparency < 1 then
-					lastTween = tween(obj, fadeDuration, { ScrollBarImageTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+					tween(obj, fadeDuration, { ScrollBarImageTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 				end
 			end
 		elseif obj:IsA("UIStroke") then
 			if obj.Transparency < 1 then
-				lastTween = tween(obj, fadeDuration, { Transparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+				tween(obj, fadeDuration, { Transparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			end
 		end
 	end
@@ -2789,7 +2814,7 @@ function Library:CreateWindow(config)
 		Name = "Title",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 14, 0, 0),
-		Size = UDim2.new(0, 145, 1, 0),
+		Size = UDim2.new(0, 140, 1, 0),
 		FontFace = Fonts.Bold,
 		RichText = true,
 		Text = titleText,
@@ -2806,8 +2831,8 @@ function Library:CreateWindow(config)
 	local topSearchContainer = create("Frame", {
 		Name = "TopSearch",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 165, 0.5, 0),
-		Size = UDim2.new(1, -245, 0, 26),
+		Position = UDim2.new(0, 162, 0.5, 0),
+		Size = UDim2.new(1, -242, 0, 26),
 		BackgroundColor3 = Theme.Surface,
 		BackgroundTransparency = 0.91,
 		Parent = topBar,
@@ -2866,7 +2891,7 @@ function Library:CreateWindow(config)
 	bindTheme(topClearBtn, "BackgroundColor3", "Surface")
 	bindTheme(topClearBtn, "TextColor3", "SubText")
 
-	-- Circle Window Controls: Yellow = Minimize, Red = Close, Green = Maximize (animated show/hide)
+	-- Responsive Circle Window Controls: Yellow = Minimize, Red = Close, Green = Maximize / Sidebar Toggle
 	local function circleButton(name, xOffset, fillColor)
 		local btnScale = create("UIScale", { Scale = 1 })
 		local btnStroke = create("UIStroke", {
@@ -2902,50 +2927,56 @@ function Library:CreateWindow(config)
 
 		btn.InputBegan:Connect(function(input)
 			if input.UserInputType == MouseMovement then
-				tween(btnScale, 0.22, { Scale = 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-				tween(btn, 0.18, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
-				tween(sheen, 0.18, { BackgroundTransparency = 0.65 }, Enum.EasingStyle.Quad)
+				tween(btnScale, 0.1, { Scale = 1.2 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				tween(btn, 0.08, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+				tween(sheen, 0.08, { BackgroundTransparency = 0.65 }, Enum.EasingStyle.Quad)
 			elseif isPress(input) then
-				tween(btnScale, 0.12, { Scale = 0.88 }, Enum.EasingStyle.Quad)
-				tween(sheen, 0.12, { BackgroundTransparency = 0.45 }, Enum.EasingStyle.Quad)
+				tween(btnScale, 0.07, { Scale = 0.84 }, Enum.EasingStyle.Quad)
+				tween(sheen, 0.07, { BackgroundTransparency = 0.4 }, Enum.EasingStyle.Quad)
 			end
 		end)
 		btn.InputEnded:Connect(function(input)
 			if input.UserInputType == MouseMovement or isPress(input) then
-				tween(btnScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-				tween(btn, 0.2, { BackgroundTransparency = 0.1 }, Enum.EasingStyle.Quad)
-				tween(sheen, 0.2, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+				tween(btnScale, 0.12, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				tween(btn, 0.1, { BackgroundTransparency = 0.1 }, Enum.EasingStyle.Quad)
+				tween(sheen, 0.1, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 			end
 		end)
 
-		return btn, btnScale, btnStroke
+		return btn, btnScale, btnStroke, sheen
 	end
 
 	local redCloseButton = circleButton("Close", -14, Color3.fromRGB(255, 95, 86))
 	local yellowMinimizeButton = circleButton("Minimize", -36, Color3.fromRGB(255, 189, 46))
-	local greenMaximizeButton, greenMaximizeScale, greenMaximizeStroke =
+	local greenMaximizeButton, greenMaximizeScale, greenMaximizeStroke, greenSheen =
 		circleButton("Maximize", -58, Color3.fromRGB(39, 201, 63))
 	greenMaximizeButton.Visible = false
 	greenMaximizeScale.Scale = 0.01
 
-	-- Sidebar (Tabs + User Profile Card)
+	-- Sidebar (Scrollable Tabs + Fixed Profile Footer)
 	local sidebar = create("Frame", {
 		Name = "Sidebar",
 		Position = UDim2.new(0, 0, 0, TOPBAR_HEIGHT),
 		Size = UDim2.new(0, 132, 1, -TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
+		ClipsDescendants = true,
 		Parent = main,
 	})
 
 	local tabScroll = create("ScrollingFrame", {
 		Name = "Tabs",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 1, -(PROFILE_HEIGHT + 8)),
+		Position = UDim2.new(0, 0, 0, 0),
+		Size = UDim2.new(1, 0, 1, -PROFILE_HEIGHT),
 		CanvasSize = UDim2.new(0, 0, 0, 0),
-		ScrollBarThickness = 0,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = Theme.Stroke,
+		ScrollBarImageTransparency = 0.72,
+		ScrollingEnabled = true,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Parent = sidebar,
 	})
+	bindTheme(tabScroll, "ScrollBarImageColor3", "Stroke")
 
 	local accentBar = create("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -2987,27 +3018,18 @@ function Library:CreateWindow(config)
 		create("UIListLayout", { Padding = UDim.new(0, TAB_GAP), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
-	local profileDivider = create("Frame", {
-		Name = "ProfileDivider",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 8, 1, -(PROFILE_HEIGHT + 4)),
-		Size = UDim2.new(1, -16, 0, 1),
-		BackgroundColor3 = Theme.Stroke,
-		BackgroundTransparency = 0.9,
-		Parent = sidebar,
-	})
-	bindTheme(profileDivider, "BackgroundColor3", "Stroke")
-
+	-- Compact fixed profile footer filling bottom gap with zero extra offset
 	local profileCard = create("Frame", {
 		Name = "UserProfile",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 6, 1, -6),
-		Size = UDim2.new(1, -12, 0, PROFILE_HEIGHT - 4),
+		Position = UDim2.new(0, 6, 1, -2),
+		Size = UDim2.new(1, -12, 0, PROFILE_HEIGHT - 2),
 		BackgroundColor3 = Theme.Surface,
 		BackgroundTransparency = 0.92,
+		ZIndex = 3,
 		Parent = sidebar,
 	}, {
-		corner(8),
+		corner(7),
 		border(0.84, "Stroke"),
 	})
 	bindTheme(profileCard, "BackgroundColor3", "Surface")
@@ -3019,8 +3041,8 @@ function Library:CreateWindow(config)
 	local avatarImage = create("ImageLabel", {
 		Name = "Avatar",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 6, 0.5, 0),
-		Size = UDim2.fromOffset(28, 28),
+		Position = UDim2.new(0, 5, 0.5, 0),
+		Size = UDim2.fromOffset(24, 24),
 		BackgroundColor3 = Theme.Muted,
 		BackgroundTransparency = 0.4,
 		Image = "",
@@ -3046,8 +3068,8 @@ function Library:CreateWindow(config)
 	local displayNameLbl = create("TextLabel", {
 		Name = "DisplayName",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 39, 0, 5),
-		Size = UDim2.new(1, -43, 0, 14),
+		Position = UDim2.new(0, 33, 0, 4),
+		Size = UDim2.new(1, -37, 0, 13),
 		FontFace = Fonts.Medium,
 		Text = displayName,
 		TextColor3 = Theme.Text,
@@ -3061,12 +3083,12 @@ function Library:CreateWindow(config)
 	local handleLbl = create("TextLabel", {
 		Name = "Handle",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 39, 0, 19),
-		Size = UDim2.new(1, -43, 0, 13),
+		Position = UDim2.new(0, 33, 0, 17),
+		Size = UDim2.new(1, -37, 0, 12),
 		FontFace = Fonts.Regular,
 		Text = "@" .. userName,
 		TextColor3 = Theme.SubText,
-		TextSize = 10,
+		TextSize = 9,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = profileCard,
@@ -3132,7 +3154,7 @@ function Library:CreateWindow(config)
 		}),
 	})
 
-	-- Floating button that reopens a hidden window (essential on touch devices)
+	-- Floating button that reopens a hidden window
 	local openerScale = create("UIScale", { Scale = 0.01 })
 	local opener = create("TextButton", {
 		Name = "OpenButton",
@@ -3148,9 +3170,17 @@ function Library:CreateWindow(config)
 	}, { corner(12), border(0.7, "Stroke"), openerScale })
 	bindTheme(opener, "BackgroundColor3", "Background")
 
-	for line = -1, 1 do
-		drawBar(opener, 16, 2, 0, line * 5, "Text")
-	end
+	local openerIcon = create("ImageLabel", {
+		Name = "Icon",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		Size = UDim2.fromOffset(20, 20),
+		BackgroundTransparency = 1,
+		Image = "rbxassetid://10734943448",
+		ImageColor3 = Theme.Text,
+		Parent = opener,
+	})
+	bindTheme(openerIcon, "ImageColor3", "Text")
 
 	local showOpener = config.ShowOpenButton
 	if showOpener == nil then
@@ -3163,6 +3193,9 @@ function Library:CreateWindow(config)
 		_root = root,
 		_body = body,
 		_scale = scale,
+		_sidebar = sidebar,
+		_sidebarWidth = 132,
+		_sidebarOpen = true,
 		_pages = pages,
 		_notificationHolder = notificationHolder,
 		_outsideNotificationHolder = outsideNotificationHolder,
@@ -3258,16 +3291,20 @@ function Library:CreateWindow(config)
 		local titleWidth = width < 420 and 105 or 140
 		local searchX = 14 + titleWidth + 8
 		local searchWidth = math.max(width - searchX - 80, 65)
+		local activeSidebarWidth = window._sidebarOpen and sidebarWidth or 0
 
+		window._sidebarWidth = sidebarWidth
 		currentSize = Vector2.new(width, height)
 		root.Size = UDim2.fromOffset(width, height)
 		titleLabel.Size = UDim2.new(0, titleWidth, 1, 0)
 		topSearchContainer.Position = UDim2.new(0, searchX, 0.5, 0)
 		topSearchContainer.Size = UDim2.new(0, searchWidth, 0, 26)
-		sidebar.Size = UDim2.new(0, sidebarWidth, 1, -TOPBAR_HEIGHT)
-		sidebarDivider.Position = UDim2.new(0, sidebarWidth, 0, TOPBAR_HEIGHT)
-		pages.Position = UDim2.new(0, sidebarWidth + 1, 0, TOPBAR_HEIGHT)
-		pages.Size = UDim2.new(1, -(sidebarWidth + 1), 1, -TOPBAR_HEIGHT)
+		sidebar.Size = UDim2.new(0, activeSidebarWidth, 1, -TOPBAR_HEIGHT)
+		sidebarDivider.Position = UDim2.new(0, activeSidebarWidth, 0, TOPBAR_HEIGHT)
+		sidebarDivider.BackgroundTransparency = (window._minimized or not window._sidebarOpen) and 1 or 0.92
+		local pageOffset = window._sidebarOpen and (activeSidebarWidth + 1) or 0
+		pages.Position = UDim2.new(0, pageOffset, 0, TOPBAR_HEIGHT)
+		pages.Size = UDim2.new(1, -pageOffset, 1, -TOPBAR_HEIGHT)
 
 		local x, y = clampOffset(root.Position.X.Offset, root.Position.Y.Offset)
 		root.Position = UDim2.new(0.5, x, 0.5, y)
@@ -3285,7 +3322,7 @@ function Library:CreateWindow(config)
 		local start = root.Position
 		startDrag(input, function(position)
 			local x, y = clampOffset(start.X.Offset + (position.X - origin.X), start.Y.Offset + (position.Y - origin.Y))
-			tween(root, 0.1, { Position = UDim2.new(0.5, x, 0.5, y) }, Enum.EasingStyle.Quad)
+			tween(root, 0.08, { Position = UDim2.new(0.5, x, 0.5, y) }, Enum.EasingStyle.Quad)
 		end)
 	end)
 
@@ -3298,7 +3335,7 @@ function Library:CreateWindow(config)
 		openerMoved = false
 		local origin = input.Position
 		local start = opener.Position
-		tween(openerScale, 0.15, { Scale = 0.92 }, Enum.EasingStyle.Quad)
+		tween(openerScale, 0.09, { Scale = 0.9 }, Enum.EasingStyle.Quad)
 
 		startDrag(input, function(position)
 			local deltaX, deltaY = position.X - origin.X, position.Y - origin.Y
@@ -3310,10 +3347,10 @@ function Library:CreateWindow(config)
 			local limitY = math.max(view.Y / 2 - 26, 0)
 			local x = math.clamp(start.X.Offset + deltaX, 4, math.max(view.X - 48, 4))
 			local y = math.clamp(start.Y.Offset + deltaY, -limitY, limitY)
-			tween(opener, 0.1, { Position = UDim2.new(0, x, 0.5, y) }, Enum.EasingStyle.Quad)
+			tween(opener, 0.08, { Position = UDim2.new(0, x, 0.5, y) }, Enum.EasingStyle.Quad)
 		end, function()
 			if not window._visible then
-				tween(openerScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Quad)
+				tween(openerScale, 0.14, { Scale = 1 }, Enum.EasingStyle.Quad)
 			end
 		end)
 	end)
@@ -3323,10 +3360,16 @@ function Library:CreateWindow(config)
 			openerMoved = false
 			return
 		end
+		tween(openerScale, 0.08, { Scale = 0.85 }, Enum.EasingStyle.Quad)
+		task.delay(0.08, function()
+			if not window._visible then
+				tween(openerScale, 0.16, { Scale = 1 }, Enum.EasingStyle.Back)
+			end
+		end)
 		window:SetVisible(true)
 	end)
 
-	-- Circle button actions: Red = Close, Yellow = Minimize, Green = Maximize (when minimized)
+	-- Circle button actions: Red = Close, Yellow = Minimize, Green = Restore / Toggle Sidebar
 	redCloseButton.Activated:Connect(function()
 		window:SetVisible(false)
 	end)
@@ -3336,7 +3379,19 @@ function Library:CreateWindow(config)
 	end)
 
 	greenMaximizeButton.Activated:Connect(function()
-		window:SetMinimized(false)
+		greenMaximizeScale.Scale = 0.72
+		if greenSheen then
+			greenSheen.Size = UDim2.fromOffset(12, 12)
+			greenSheen.BackgroundTransparency = 0.35
+			tween(greenSheen, 0.22, { Size = UDim2.fromOffset(4, 4), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+		end
+		tween(greenMaximizeScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+		if window._minimized then
+			window:SetMinimized(false)
+		else
+			window:ToggleSidebar()
+		end
 	end)
 
 	if toggleKey then
@@ -3348,7 +3403,7 @@ function Library:CreateWindow(config)
 	end
 
 	-- Entrance
-	local entrance = tween(scale, 0.5, { Scale = 1 })
+	local entrance = tween(scale, 0.35, { Scale = 1 })
 	if entrance then
 		entrance.Completed:Connect(function()
 			if window._current then
