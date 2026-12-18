@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.0.9
-	A sleek glass-style UI library for Roblox. Works with mouse and touch.
+	Sora Library v1.1.0
+	A sleek glass-style UI library for Roblox.
 ]]
-print("loaded 1.0.9")
+print("loaded 1.1.0")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -324,7 +324,7 @@ local Themes = {
 }
 
 local Theme = {}
-for k, v in pairs(Themes.Dark) do
+for k, v in pairs(Themes.Catppuccin) do
 	Theme[k] = v
 end
 
@@ -333,7 +333,7 @@ local Library = {
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
-	ActiveTheme = "Dark",
+	ActiveTheme = "Catppuccin",
 }
 
 local FONT_FAMILY = "rbxasset://fonts/families/GothamSSm.json"
@@ -347,6 +347,7 @@ local TOPBAR_HEIGHT = 46
 local TAB_HEIGHT = 34
 local TAB_GAP = 4
 local TAB_PADDING = 8
+local PROFILE_HEIGHT = 46
 local ROW_HEIGHT = 42
 local ROW_HEIGHT_WITH_DESCRIPTION = 58
 
@@ -1932,10 +1933,14 @@ function Tab:AddKeybind(first, second)
 end
 
 ----------------------------------------------------------------------
--- Notifications (Inside UI, Bottom-Center, Older Stacked Above Newer)
+-- Notifications (Inside When Open, Outside When Minimized/Closed)
 ----------------------------------------------------------------------
 
 local function createNotificationInHolder(holder, first, second)
+	if not holder or not holder.Parent then
+		return { Dismiss = function() end }
+	end
+
 	local config = typeof(first) == "table" and first or { Title = first, Content = second }
 	local duration = tonumber(config.Duration) or 4
 	local hiddenPosition = UDim2.new(0, 0, 0, 28)
@@ -2050,7 +2055,7 @@ end
 
 function Library:Notify(first, second)
 	local targetWindow = activeWindows[#activeWindows]
-	if targetWindow and targetWindow._notificationHolder then
+	if targetWindow then
 		return targetWindow:Notify(first, second)
 	end
 	return { Dismiss = function() end }
@@ -2551,10 +2556,12 @@ function Window:SetMinimized(minimized)
 end
 
 function Window:Notify(first, second)
-	if not self._notificationHolder then
+	local useOutside = (not self._visible) or self._minimized
+	local holder = useOutside and self._outsideNotificationHolder or self._notificationHolder
+	if not holder then
 		return { Dismiss = function() end }
 	end
-	return createNotificationInHolder(self._notificationHolder, first, second)
+	return createNotificationInHolder(holder, first, second)
 end
 
 function Window:Destroy()
@@ -2643,7 +2650,7 @@ function Library:CreateWindow(config)
 		Theme.Accent = config.Accent
 	end
 
-	local wantedSize = Vector2.new(600, 400)
+	local wantedSize = Vector2.new(440, 360)
 	if typeof(config.Size) == "Vector2" then
 		wantedSize = config.Size
 	elseif typeof(config.Size) == "UDim2" then
@@ -2770,7 +2777,7 @@ function Library:CreateWindow(config)
 		local color = Theme.SubText
 		titleText = titleText
 			.. string.format(
-				'   <font color="rgb(%d,%d,%d)" size="12">%s</font>',
+				'   <font color="rgb(%d,%d,%d)" size="11">%s</font>',
 				math.floor(color.R * 255 + 0.5),
 				math.floor(color.G * 255 + 0.5),
 				math.floor(color.B * 255 + 0.5),
@@ -2781,13 +2788,13 @@ function Library:CreateWindow(config)
 	local titleLabel = create("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 18, 0, 0),
-		Size = UDim2.new(0, 210, 1, 0),
+		Position = UDim2.new(0, 14, 0, 0),
+		Size = UDim2.new(0, 145, 1, 0),
 		FontFace = Fonts.Bold,
 		RichText = true,
 		Text = titleText,
 		TextColor3 = Theme.Text,
-		TextSize = 14,
+		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = topBar,
@@ -2799,8 +2806,8 @@ function Library:CreateWindow(config)
 	local topSearchContainer = create("Frame", {
 		Name = "TopSearch",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 232, 0.5, 0),
-		Size = UDim2.new(1, -310, 0, 26),
+		Position = UDim2.new(0, 165, 0.5, 0),
+		Size = UDim2.new(1, -245, 0, 26),
 		BackgroundColor3 = Theme.Surface,
 		BackgroundTransparency = 0.91,
 		Parent = topBar,
@@ -2810,15 +2817,27 @@ function Library:CreateWindow(config)
 	})
 	bindTheme(topSearchContainer, "BackgroundColor3", "Surface")
 
+	local searchIcon = create("ImageLabel", {
+		Name = "SearchIcon",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 7, 0.5, 0),
+		Size = UDim2.fromOffset(13, 13),
+		BackgroundTransparency = 1,
+		Image = "rbxassetid://7734052925",
+		ImageColor3 = Theme.SubText,
+		Parent = topSearchContainer,
+	})
+	bindTheme(searchIcon, "ImageColor3", "SubText")
+
 	local topSearchBox = create("TextBox", {
 		Name = "SearchInput",
-		Position = UDim2.new(0, 9, 0, 0),
-		Size = UDim2.new(1, -32, 1, 0),
+		Position = UDim2.new(0, 25, 0, 0),
+		Size = UDim2.new(1, -48, 1, 0),
 		BackgroundTransparency = 1,
 		ClearTextOnFocus = false,
 		FontFace = Fonts.Regular,
 		PlaceholderColor3 = Theme.SubText,
-		PlaceholderText = tostring(config.SearchPlaceholder or "Search all tabs..."),
+		PlaceholderText = tostring(config.SearchPlaceholder or "Search..."),
 		Text = "",
 		TextColor3 = Theme.Text,
 		TextSize = 12,
@@ -2909,11 +2928,11 @@ function Library:CreateWindow(config)
 	greenMaximizeButton.Visible = false
 	greenMaximizeScale.Scale = 0.01
 
-	-- Sidebar
+	-- Sidebar (Tabs + User Profile Card)
 	local sidebar = create("Frame", {
 		Name = "Sidebar",
 		Position = UDim2.new(0, 0, 0, TOPBAR_HEIGHT),
-		Size = UDim2.new(0, 150, 1, -TOPBAR_HEIGHT),
+		Size = UDim2.new(0, 132, 1, -TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
 		Parent = main,
 	})
@@ -2921,7 +2940,7 @@ function Library:CreateWindow(config)
 	local tabScroll = create("ScrollingFrame", {
 		Name = "Tabs",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 1, 0),
+		Size = UDim2.new(1, 0, 1, -(PROFILE_HEIGHT + 8)),
 		CanvasSize = UDim2.new(0, 0, 0, 0),
 		ScrollBarThickness = 0,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -2968,9 +2987,95 @@ function Library:CreateWindow(config)
 		create("UIListLayout", { Padding = UDim.new(0, TAB_GAP), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
+	local profileDivider = create("Frame", {
+		Name = "ProfileDivider",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 8, 1, -(PROFILE_HEIGHT + 4)),
+		Size = UDim2.new(1, -16, 0, 1),
+		BackgroundColor3 = Theme.Stroke,
+		BackgroundTransparency = 0.9,
+		Parent = sidebar,
+	})
+	bindTheme(profileDivider, "BackgroundColor3", "Stroke")
+
+	local profileCard = create("Frame", {
+		Name = "UserProfile",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 6, 1, -6),
+		Size = UDim2.new(1, -12, 0, PROFILE_HEIGHT - 4),
+		BackgroundColor3 = Theme.Surface,
+		BackgroundTransparency = 0.92,
+		Parent = sidebar,
+	}, {
+		corner(8),
+		border(0.84, "Stroke"),
+	})
+	bindTheme(profileCard, "BackgroundColor3", "Surface")
+
+	local localPlr = Players.LocalPlayer
+	local displayName = localPlr and localPlr.DisplayName or "Player"
+	local userName = localPlr and localPlr.Name or "Guest"
+
+	local avatarImage = create("ImageLabel", {
+		Name = "Avatar",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 6, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = Theme.Muted,
+		BackgroundTransparency = 0.4,
+		Image = "",
+		Parent = profileCard,
+	}, { pill() })
+	bindTheme(avatarImage, "BackgroundColor3", "Muted")
+
+	if localPlr and localPlr.UserId > 0 then
+		task.spawn(function()
+			local ok, content = pcall(function()
+				return Players:GetUserThumbnailAsync(
+					localPlr.UserId,
+					Enum.ThumbnailType.HeadShot,
+					Enum.ThumbnailSize.Size48x48
+				)
+			end)
+			if ok and content and avatarImage and avatarImage.Parent then
+				avatarImage.Image = content
+			end
+		end)
+	end
+
+	local displayNameLbl = create("TextLabel", {
+		Name = "DisplayName",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 39, 0, 5),
+		Size = UDim2.new(1, -43, 0, 14),
+		FontFace = Fonts.Medium,
+		Text = displayName,
+		TextColor3 = Theme.Text,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = profileCard,
+	})
+	bindTheme(displayNameLbl, "TextColor3", "Text")
+
+	local handleLbl = create("TextLabel", {
+		Name = "Handle",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 39, 0, 19),
+		Size = UDim2.new(1, -43, 0, 13),
+		FontFace = Fonts.Regular,
+		Text = "@" .. userName,
+		TextColor3 = Theme.SubText,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = profileCard,
+	})
+	bindTheme(handleLbl, "TextColor3", "SubText")
+
 	local sidebarDivider = create("Frame", {
 		Name = "SidebarDivider",
-		Position = UDim2.new(0, 150, 0, TOPBAR_HEIGHT),
+		Position = UDim2.new(0, 132, 0, TOPBAR_HEIGHT),
 		Size = UDim2.new(0, 1, 1, -TOPBAR_HEIGHT),
 		BackgroundColor3 = Theme.Stroke,
 		BackgroundTransparency = 0.92,
@@ -2980,14 +3085,14 @@ function Library:CreateWindow(config)
 
 	local pages = create("Frame", {
 		Name = "Pages",
-		Position = UDim2.new(0, 151, 0, TOPBAR_HEIGHT),
-		Size = UDim2.new(1, -151, 1, -TOPBAR_HEIGHT),
+		Position = UDim2.new(0, 133, 0, TOPBAR_HEIGHT),
+		Size = UDim2.new(1, -133, 1, -TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		Parent = main,
 	})
 
-	-- In-window bottom-center notification stack: older stacked above newer
+	-- In-window bottom-center notification stack (when window is open & expanded)
 	local notificationHolder = create("Frame", {
 		Name = "InWindowNotifications",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -2998,7 +3103,27 @@ function Library:CreateWindow(config)
 		ZIndex = 15,
 		Parent = main,
 	}, {
-		create("UISizeConstraint", { MaxSize = Vector2.new(320, 220) }),
+		create("UISizeConstraint", { MaxSize = Vector2.new(280, 180) }),
+		create("UIListLayout", {
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Top,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+	})
+
+	-- Outside screen-level notification stack (when window is minimized or hidden)
+	local outsideNotificationHolder = create("Frame", {
+		Name = "OutsideNotifications",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -16),
+		Size = UDim2.new(0, 290, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 50,
+		Parent = gui,
+	}, {
+		create("UISizeConstraint", { MaxSize = Vector2.new(320, 240) }),
 		create("UIListLayout", {
 			Padding = UDim.new(0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
@@ -3040,6 +3165,7 @@ function Library:CreateWindow(config)
 		_scale = scale,
 		_pages = pages,
 		_notificationHolder = notificationHolder,
+		_outsideNotificationHolder = outsideNotificationHolder,
 		_tabScroll = tabScroll,
 		_tabList = tabList,
 		_highlight = highlight,
@@ -3128,10 +3254,10 @@ function Library:CreateWindow(config)
 		local view = viewport()
 		local width = math.clamp(wantedSize.X, 260, math.max(view.X - 20, 260))
 		local height = math.clamp(wantedSize.Y, 200, math.max(view.Y - 20, 200))
-		local sidebarWidth = width < 470 and 104 or 150
-		local titleWidth = width < 470 and 115 or 190
-		local searchX = 18 + titleWidth + 8
-		local searchWidth = math.max(width - searchX - 84, 70)
+		local sidebarWidth = width < 420 and 106 or 132
+		local titleWidth = width < 420 and 105 or 140
+		local searchX = 14 + titleWidth + 8
+		local searchWidth = math.max(width - searchX - 80, 65)
 
 		currentSize = Vector2.new(width, height)
 		root.Size = UDim2.fromOffset(width, height)
