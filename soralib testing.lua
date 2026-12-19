@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.1.5
+	Sora Library v1.1.6
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.1.5")
+print("loaded 1.1.6")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -342,7 +342,7 @@ for k, v in pairs(Themes.Catppuccin) do
 end
 
 local Library = {
-	Version = "1.1.5",
+	Version = "1.1.6",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -2666,9 +2666,10 @@ function Window:AddTab(first)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 1, 0),
 		CanvasSize = UDim2.new(0, 0, 0, 0),
-		ScrollBarThickness = 2,
+		ScrollBarThickness = 3,
 		ScrollBarImageColor3 = Theme.Stroke,
-		ScrollBarImageTransparency = 0.72,
+		ScrollBarImageTransparency = 0.65,
+		ScrollingEnabled = true,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Visible = false,
 		Parent = self._pages,
@@ -2683,8 +2684,8 @@ function Window:AddTab(first)
 	})
 	bindTheme(page, "ScrollBarImageColor3", "Stroke")
 
+	local tab
 	local canvasQueued = false
-	local lastUpdateClock = 0
 	local lastCanvasHeight = -1
 
 	local function applyCanvasNow()
@@ -2692,15 +2693,14 @@ function Window:AddTab(first)
 		if not page or not page.Parent or not layout or not layout.Parent then
 			return
 		end
-		if not tab:_hasAnyVisibleElement() then
+		if not tab or not tab:_hasAnyVisibleElement() then
 			lastCanvasHeight = 0
 			page.CanvasSize = UDim2.new(0, 0, 0, 0)
 			return
 		end
 		local targetHeight = math.ceil(layout.AbsoluteContentSize.Y) + 28
-		if math.abs(targetHeight - lastCanvasHeight) >= 3 then
+		if targetHeight ~= lastCanvasHeight then
 			lastCanvasHeight = targetHeight
-			lastUpdateClock = os.clock()
 			page.CanvasSize = UDim2.new(0, 0, 0, targetHeight)
 		end
 	end
@@ -2709,16 +2709,12 @@ function Window:AddTab(first)
 		if canvasQueued then
 			return
 		end
-		if os.clock() - lastUpdateClock < 0.08 then
-			return
-		end
 		canvasQueued = true
 		task.defer(applyCanvasNow)
 	end
 
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateCanvas)
 
-	local tab
 	tab = setmetatable({
 		Name = name,
 		_window = self,
