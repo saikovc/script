@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.1.6
+	Sora Library v1.1.7
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.1.6")
+print("loaded 1.1.7")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -342,7 +342,7 @@ for k, v in pairs(Themes.Catppuccin) do
 end
 
 local Library = {
-	Version = "1.1.6",
+	Version = "1.1.7",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -2492,17 +2492,29 @@ function Window:PromptUnload(onConfirm)
 	self._unloadOverlay.Visible = true
 	self._unloadBackdrop.BackgroundTransparency = 1
 	self._unloadCard.BackgroundTransparency = 1
+	if self._unloadCardScale then
+		self._unloadCardScale.Scale = 0.01
+	end
+	if self._unloadCardStroke then
+		self._unloadCardStroke.Transparency = 1
+	end
 	self._unloadTitle.TextTransparency = 1
 	self._unloadYesBtn.BackgroundTransparency = 1
 	self._unloadYesBtn.TextTransparency = 1
 	self._unloadNoBtn.BackgroundTransparency = 1
 	self._unloadNoBtn.TextTransparency = 1
 
-	tween(self._unloadBackdrop, 0.2, { BackgroundTransparency = 0.56 }, Enum.EasingStyle.Quad)
-	tween(self._unloadCard, 0.22, { BackgroundTransparency = 0.04 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-	tween(self._unloadTitle, 0.2, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
-	tween(self._unloadYesBtn, 0.2, { BackgroundTransparency = 0.06, TextTransparency = 0 }, Enum.EasingStyle.Quad)
-	tween(self._unloadNoBtn, 0.2, { BackgroundTransparency = 0.84, TextTransparency = 0 }, Enum.EasingStyle.Quad)
+	tween(self._unloadBackdrop, 0.18, { BackgroundTransparency = 0.52 }, Enum.EasingStyle.Quad)
+	tween(self._unloadCard, 0.18, { BackgroundTransparency = 0.24 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	if self._unloadCardScale then
+		tween(self._unloadCardScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	end
+	if self._unloadCardStroke then
+		tween(self._unloadCardStroke, 0.14, { Transparency = 0.75 }, Enum.EasingStyle.Quad)
+	end
+	tween(self._unloadTitle, 0.18, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+	tween(self._unloadYesBtn, 0.18, { BackgroundTransparency = 0.08, TextTransparency = 0 }, Enum.EasingStyle.Quad)
+	tween(self._unloadNoBtn, 0.18, { BackgroundTransparency = 0.84, TextTransparency = 0 }, Enum.EasingStyle.Quad)
 end
 
 function Window:_closeUnloadPrompt(confirmed)
@@ -2511,14 +2523,25 @@ function Window:_closeUnloadPrompt(confirmed)
 	end
 	local cb = self._pendingUnloadCallback
 	self._pendingUnloadCallback = nil
+	self._unloadGen = (self._unloadGen or 0) + 1
+	local gen = self._unloadGen
 
-	tween(self._unloadBackdrop, 0.16, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
-	tween(self._unloadCard, 0.16, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
-	tween(self._unloadTitle, 0.14, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
-	tween(self._unloadYesBtn, 0.14, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad)
-	tween(self._unloadNoBtn, 0.14, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad)
+	-- Same animation style/timing as SetMinimized(false) green button hide
+	tween(self._unloadBackdrop, 0.14, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tween(self._unloadCard, 0.14, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	if self._unloadCardStroke then
+		tween(self._unloadCardStroke, 0.12, { Transparency = 1 }, Enum.EasingStyle.Quad)
+	end
+	tween(self._unloadTitle, 0.14, { TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tween(self._unloadYesBtn, 0.14, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tween(self._unloadNoBtn, 0.14, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
-	task.delay(0.18, function()
+	local finished = false
+	local function finalize()
+		if finished or self._unloadGen ~= gen then
+			return
+		end
+		finished = true
 		if self._unloadOverlay and self._unloadOverlay.Parent then
 			self._unloadOverlay.Visible = false
 		end
@@ -2526,7 +2549,17 @@ function Window:_closeUnloadPrompt(confirmed)
 			safeCall(cb)
 			self:Destroy()
 		end
-	end)
+	end
+
+	local hideAnim = self._unloadCardScale
+		and tween(self._unloadCardScale, 0.15, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+
+	if hideAnim then
+		hideAnim.Completed:Connect(finalize)
+		task.delay(0.18, finalize)
+	else
+		task.delay(0.16, finalize)
+	end
 end
 
 function Window:ApplyGlobalSearch(query, hostTab)
@@ -3540,12 +3573,12 @@ function Library:CreateWindow(config)
 		Parent = pages,
 	}, { emptyIcon, emptyText })
 
-	-- Unload Confirmation Overlay (no UIStroke on backdrop, card, or buttons)
+	-- Unload Confirmation Overlay (acrylic glass + UIStroke + green-button hide anim)
 	local unloadBackdrop = create("TextButton", {
 		Name = "Backdrop",
 		Size = UDim2.new(1, 0, 1, 0),
 		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-		BackgroundTransparency = 0.56,
+		BackgroundTransparency = 0.52,
 		Text = "",
 		AutoButtonColor = false,
 	})
@@ -3568,13 +3601,13 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(0, 18, 1, -48),
 		Size = UDim2.new(0.5, -24, 0, 32),
 		BackgroundColor3 = Color3.fromRGB(220, 62, 68),
-		BackgroundTransparency = 0.06,
+		BackgroundTransparency = 0.08,
 		FontFace = Fonts.SemiBold,
 		Text = "Yes",
 		TextColor3 = Color3.fromRGB(255, 255, 255),
 		TextSize = 13,
 		AutoButtonColor = false,
-	}, { corner(7) })
+	}, { corner(7), border(0.75, "Stroke") })
 
 	local unloadNoBtn = create("TextButton", {
 		Name = "NevermindButton",
@@ -3588,7 +3621,7 @@ function Library:CreateWindow(config)
 		TextColor3 = Theme.Text,
 		TextSize = 13,
 		AutoButtonColor = false,
-	}, { corner(7) })
+	}, { corner(7), border(0.75, "Stroke") })
 	bindTheme(unloadNoBtn, "BackgroundColor3", "Surface")
 	bindTheme(unloadNoBtn, "TextColor3", "Text")
 
@@ -3599,7 +3632,7 @@ function Library:CreateWindow(config)
 	end)
 	unloadYesBtn.InputEnded:Connect(function(input)
 		if input.UserInputType == MouseMovement then
-			tween(unloadYesBtn, 0.12, { BackgroundTransparency = 0.06 }, Enum.EasingStyle.Quad)
+			tween(unloadYesBtn, 0.12, { BackgroundTransparency = 0.08 }, Enum.EasingStyle.Quad)
 		end
 	end)
 
@@ -3614,16 +3647,20 @@ function Library:CreateWindow(config)
 		end
 	end)
 
+	local unloadCardScale = create("UIScale", { Scale = 1 })
+	local unloadCardStroke = border(0.75, "Stroke")
 	local unloadCard = create("Frame", {
 		Name = "UnloadCard",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
 		Size = UDim2.fromOffset(252, 110),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.04,
+		BackgroundTransparency = 0.24,
 		ZIndex = 2,
 	}, {
 		corner(10),
+		unloadCardScale,
+		unloadCardStroke,
 		unloadTitle,
 		unloadYesBtn,
 		unloadNoBtn,
@@ -3741,10 +3778,13 @@ function Library:CreateWindow(config)
 		_unloadOverlay = unloadOverlay,
 		_unloadBackdrop = unloadBackdrop,
 		_unloadCard = unloadCard,
+		_unloadCardScale = unloadCardScale,
+		_unloadCardStroke = unloadCardStroke,
 		_unloadTitle = unloadTitle,
 		_unloadYesBtn = unloadYesBtn,
 		_unloadNoBtn = unloadNoBtn,
 		_pendingUnloadCallback = nil,
+		_unloadGen = 0,
 		_tabs = {},
 		_connections = {},
 		_current = nil,
