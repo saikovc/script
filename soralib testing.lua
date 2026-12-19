@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.1.4
+	Sora Library v1.1.5
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.1.4")
+print("loaded 1.1.5")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -342,7 +342,7 @@ for k, v in pairs(Themes.Catppuccin) do
 end
 
 local Library = {
-	Version = "1.1.4",
+	Version = "1.1.5",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -365,11 +365,11 @@ local PROFILE_HEIGHT = 38
 local ROW_HEIGHT = 42
 local ROW_HEIGHT_WITH_DESCRIPTION = 58
 
-local CARD_IDLE = 0.89
-local CARD_HOVER = 0.83
-local CARD_PRESS = 0.76
-local STROKE_IDLE = 0.90
-local STROKE_HOVER = 0.72
+local CARD_IDLE = 0.88
+local CARD_HOVER = 0.8
+local CARD_PRESS = 0.72
+local STROKE_IDLE = 0.78
+local STROKE_HOVER = 0.35
 
 local BELL_ICON = "rbxassetid://136008595824222"
 local EMPTY_ICON = "rbxassetid://121464963737502"
@@ -755,9 +755,9 @@ local function attachGlow(sources, card, stroke, onState)
 	local function render()
 		local hovering = isHovering()
 		local background = pressed and CARD_PRESS or hovering and CARD_HOVER or CARD_IDLE
-		tween(card, 0.18, { BackgroundTransparency = background }, Enum.EasingStyle.Quad)
+		tween(card, 0.2, { BackgroundTransparency = background }, Enum.EasingStyle.Quad)
 		if stroke then
-			tween(stroke, 0.18, { Transparency = hovering and STROKE_HOVER or STROKE_IDLE }, Enum.EasingStyle.Quad)
+			tween(stroke, 0.2, { Transparency = hovering and STROKE_HOVER or STROKE_IDLE }, Enum.EasingStyle.Quad)
 		end
 		if onState then
 			onState(hovering, pressed)
@@ -1086,6 +1086,7 @@ local function setCrossTabBadge(instance, show, tabName)
 				Parent = instance,
 			}, {
 				corner(4),
+				border(0.65, "Stroke"),
 				create("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
 			})
 			bindTheme(badge, "BackgroundColor3", "Accent")
@@ -1211,7 +1212,7 @@ function Tab:AddDivider()
 		Position = UDim2.new(0, 0, 0.5, 0),
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Theme.Stroke,
-		BackgroundTransparency = 0.92,
+		BackgroundTransparency = 0.9,
 	})
 	bindTheme(line, "BackgroundColor3", "Stroke")
 
@@ -1308,8 +1309,8 @@ function Tab:AddButton(first, second)
 	end)
 
 	local function fire()
-		card.BackgroundTransparency = 0.68
-		tween(card, 0.4, { BackgroundTransparency = isHovering() and CARD_HOVER or CARD_IDLE }, Enum.EasingStyle.Quad)
+		card.BackgroundTransparency = 0.65
+		tween(card, 0.45, { BackgroundTransparency = isHovering() and CARD_HOVER or CARD_IDLE }, Enum.EasingStyle.Quad)
 		safeCall(config.Callback)
 	end
 
@@ -1350,6 +1351,7 @@ function Tab:AddDestroyButton(first, second)
 		Parent = card,
 	}, {
 		corner(6),
+		border(0.65, "Stroke"),
 		create("TextLabel", {
 			Size = UDim2.new(1, 0, 1, 0),
 			BackgroundTransparency = 1,
@@ -1361,7 +1363,7 @@ function Tab:AddDestroyButton(first, second)
 	})
 
 	attachGlow({ card }, card, stroke, function(hovering)
-		tween(pillBadge, 0.18, { BackgroundTransparency = hovering and 0.04 or 0.16 }, Enum.EasingStyle.Quad)
+		tween(pillBadge, 0.2, { BackgroundTransparency = hovering and 0.04 or 0.16 }, Enum.EasingStyle.Quad)
 	end)
 
 	local win = self._window
@@ -1400,7 +1402,7 @@ function Tab:AddToggle(first, second)
 		Size = UDim2.fromOffset(38, 22),
 		BackgroundColor3 = Theme.Muted,
 		Parent = card,
-	}, { pill() })
+	}, { pill(), border(0.75, "Stroke") })
 
 	local knob = create("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -1408,10 +1410,10 @@ function Tab:AddToggle(first, second)
 		Size = UDim2.fromOffset(16, 16),
 		BackgroundColor3 = Theme.SubText,
 		Parent = track,
-	}, { pill() })
+	}, { pill(), border(0.75, "Stroke") })
 
 	local function render(instant)
-		local duration = instant and 0 or 0.24
+		local duration = instant and 0 or 0.28
 		local width = pressed and 21 or 16
 		tween(track, duration, { BackgroundColor3 = value and Theme.Accent or Theme.Muted })
 		tween(knob, duration, {
@@ -1513,7 +1515,7 @@ function Tab:AddSlider(first, second)
 		BackgroundColor3 = Theme.Muted,
 		BackgroundTransparency = 0.25,
 		Parent = hitArea,
-	}, { pill() })
+	}, { pill(), border(0.8, "Stroke") })
 	bindTheme(rail, "BackgroundColor3", "Muted")
 
 	local fill = create("Frame", {
@@ -1523,7 +1525,7 @@ function Tab:AddSlider(first, second)
 	}, { pill() })
 	bindTheme(fill, "BackgroundColor3", "Accent")
 
-	-- Clean pill thumb: no UIStroke, no shiny corners; expands & becomes 0.5 transparent while dragging
+	-- Pill thumb without UIStroke; expands & becomes 0.5 transparent while dragged
 	local pillThumb = create("Frame", {
 		Name = "PillThumb",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1785,7 +1787,7 @@ function Tab:AddDropdown(first, second)
 				AutoButtonColor = false,
 				LayoutOrder = index,
 				Parent = list,
-			}, { corner(6) })
+			}, { corner(6), border(0.85, "Stroke") })
 			bindTheme(button, "BackgroundColor3", "Surface")
 
 			local label = create("TextLabel", {
@@ -1935,6 +1937,7 @@ function Tab:AddInput(first, second)
 	local card, stroke = self:_card(rowHeightFor(config), false)
 	addHeader(card, inputName, config.Description, ROW_HEIGHT, 0.55, -22)
 
+	local boxStroke = border(0.82, "Stroke")
 	local box = create("TextBox", {
 		Name = "Box",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -1954,6 +1957,7 @@ function Tab:AddInput(first, second)
 		Parent = card,
 	}, {
 		corner(6),
+		boxStroke,
 		create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
 	})
 	bindTheme(box, "TextColor3", "Text")
@@ -1971,10 +1975,12 @@ function Tab:AddInput(first, second)
 	end
 
 	box.Focused:Connect(function()
+		tween(boxStroke, 0.18, { Transparency = 0.35 }, Enum.EasingStyle.Quad)
 		tween(box, 0.18, { BackgroundTransparency = 0.56 }, Enum.EasingStyle.Quad)
 	end)
 
 	box.FocusLost:Connect(function(enterPressed)
+		tween(boxStroke, 0.18, { Transparency = 0.82 }, Enum.EasingStyle.Quad)
 		tween(box, 0.18, { BackgroundTransparency = 0.72 }, Enum.EasingStyle.Quad)
 		element.Value = box.Text
 		setFlag(config, box.Text)
@@ -2025,6 +2031,7 @@ function Tab:AddKeybind(first, second)
 		Parent = card,
 	}, {
 		corner(6),
+		border(0.75, "Stroke"),
 		create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
 		create("UISizeConstraint", { MinSize = Vector2.new(36, 26) }),
 	})
@@ -2196,6 +2203,7 @@ local function buildNotificationCard(parentHolder, config, stackOrder, progressS
 		Parent = wrapper,
 	}, {
 		corner(10),
+		border(0.75, "Stroke"),
 		create("UIPadding", {
 			PaddingTop = UDim.new(0, 10),
 			PaddingBottom = UDim.new(0, 10),
@@ -2218,6 +2226,10 @@ local function buildNotificationCard(parentHolder, config, stackOrder, progressS
 	bell.ImageTransparency = 1
 	progress.BackgroundTransparency = 1
 	track.BackgroundTransparency = 1
+	local cardStroke = card:FindFirstChildOfClass("UIStroke")
+	if cardStroke then
+		cardStroke.Transparency = 1
+	end
 
 	tween(card, 0.25, {
 		Position = UDim2.new(0, 0, 0, 0),
@@ -2230,8 +2242,11 @@ local function buildNotificationCard(parentHolder, config, stackOrder, progressS
 	tween(bell, 0.22, { ImageTransparency = 0 }, Enum.EasingStyle.Quad)
 	tween(progress, 0.22, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
 	tween(track, 0.22, { BackgroundTransparency = 0.9 }, Enum.EasingStyle.Quad)
+	if cardStroke then
+		tween(cardStroke, 0.22, { Transparency = 0.75 }, Enum.EasingStyle.Quad)
+	end
 
-	return wrapper, card, progress, bell, titleLbl, contentLbl, track
+	return wrapper, card, progress, bell, titleLbl, contentLbl, track, cardStroke
 end
 
 local function createNotificationController(window, first, second)
@@ -2245,7 +2260,7 @@ local function createNotificationController(window, first, second)
 
 	local dismissed = false
 	local migrating = false
-	local currentWrapper, currentCard, currentProgress, currentBell, currentTitle, currentContent, currentTrack
+	local currentWrapper, currentCard, currentProgress, currentBell, currentTitle, currentContent, currentTrack, currentStroke
 
 	local function shouldBeOutside()
 		return (not window._visible) or window._minimized
@@ -2260,7 +2275,7 @@ local function createNotificationController(window, first, second)
 		return math.clamp(rem / math.max(duration, 0.01), 0, 1)
 	end
 
-	local function fadeOutCard(wrapper, card, progress, bell, titleLbl, contentLbl, track, onDone)
+	local function fadeOutCard(wrapper, card, progress, bell, titleLbl, contentLbl, track, cardStroke, onDone)
 		local fadeDur = 0.2
 		tween(card, fadeDur, {
 			Position = UDim2.new(0, 0, 0, 14),
@@ -2271,6 +2286,9 @@ local function createNotificationController(window, first, second)
 		tween(bell, fadeDur, { ImageTransparency = 1 }, Enum.EasingStyle.Quad)
 		tween(progress, fadeDur, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 		tween(track, fadeDur, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+		if cardStroke then
+			tween(cardStroke, fadeDur, { Transparency = 1 }, Enum.EasingStyle.Quad)
+		end
 
 		task.delay(fadeDur + 0.02, function()
 			if wrapper and wrapper.Parent then
@@ -2289,7 +2307,7 @@ local function createNotificationController(window, first, second)
 		local ratio = remainingRatio()
 		local remTime = math.max(0.05, expiresAt - os.clock())
 
-		local wrapper, card, progress, bell, titleLbl, contentLbl, track =
+		local wrapper, card, progress, bell, titleLbl, contentLbl, track, cardStroke =
 			buildNotificationCard(holder, config, stackOrder, ratio)
 
 		currentWrapper = wrapper
@@ -2299,6 +2317,7 @@ local function createNotificationController(window, first, second)
 		currentTitle = titleLbl
 		currentContent = contentLbl
 		currentTrack = track
+		currentStroke = cardStroke
 
 		tween(progress, remTime, { Size = UDim2.new(0, 0, 1, 0) }, Enum.EasingStyle.Linear)
 	end
@@ -2316,11 +2335,11 @@ local function createNotificationController(window, first, second)
 		end
 
 		migrating = true
-		local oldW, oldC, oldP, oldB, oldT, oldCo, oldTr =
-			currentWrapper, currentCard, currentProgress, currentBell, currentTitle, currentContent, currentTrack
+		local oldW, oldC, oldP, oldB, oldT, oldCo, oldTr, oldS =
+			currentWrapper, currentCard, currentProgress, currentBell, currentTitle, currentContent, currentTrack, currentStroke
 
 		if oldW and oldW.Parent then
-			fadeOutCard(oldW, oldC, oldP, oldB, oldT, oldCo, oldTr, function()
+			fadeOutCard(oldW, oldC, oldP, oldB, oldT, oldCo, oldTr, oldS, function()
 				migrating = false
 				if not dismissed then
 					mountInHolder(targetHolder())
@@ -2350,7 +2369,8 @@ local function createNotificationController(window, first, second)
 				currentBell,
 				currentTitle,
 				currentContent,
-				currentTrack
+				currentTrack,
+				currentStroke
 			)
 		end
 	end
@@ -2744,9 +2764,9 @@ end
 function Window:_renderTab(tab)
 	local active = self._current == tab
 	local color = active and Theme.Text or tab._hover and Theme.Text or Theme.SubText
-	tween(tab._label, 0.22, { TextColor3 = color }, Enum.EasingStyle.Quad)
+	tween(tab._label, 0.25, { TextColor3 = color }, Enum.EasingStyle.Quad)
 	if tab._icon then
-		tween(tab._icon, 0.22, { ImageColor3 = color }, Enum.EasingStyle.Quad)
+		tween(tab._icon, 0.25, { ImageColor3 = color }, Enum.EasingStyle.Quad)
 	end
 end
 
@@ -2782,7 +2802,7 @@ function Window:SelectTab(target, instant)
 		highlight.Position = highlightPosition
 		highlight.Visible = true
 	else
-		tween(highlight, 0.35, { Position = highlightPosition })
+		tween(highlight, 0.4, { Position = highlightPosition })
 	end
 
 	for _, other in ipairs(self._tabs) do
@@ -2806,10 +2826,10 @@ function Window:SelectTab(target, instant)
 			page.Position = UDim2.new(0, 0, direction, 0)
 			page.Visible = true
 		end
-		tween(page, 0.38, { Position = UDim2.new(0, 0, 0, 0) })
+		tween(page, 0.45, { Position = UDim2.new(0, 0, 0, 0) })
 
 		local oldPage = previous._page
-		local exit = tween(oldPage, 0.38, { Position = UDim2.new(0, 0, -direction, 0) })
+		local exit = tween(oldPage, 0.45, { Position = UDim2.new(0, 0, -direction, 0) })
 		if exit then
 			exit.Completed:Connect(function()
 				if self._current ~= previous then
@@ -2938,6 +2958,7 @@ function Window:SetMinimized(minimized)
 
 	local greenBtn = self._maximizeButton
 	local greenScale = self._maximizeScale
+	local greenStroke = self._maximizeStroke
 
 	if greenBtn and greenScale then
 		if minimized then
@@ -2945,17 +2966,26 @@ function Window:SetMinimized(minimized)
 			greenBtn.Position = UDim2.new(1, -46, 0.5, 0)
 			greenBtn.BackgroundTransparency = 1
 			greenScale.Scale = 0.01
+			if greenStroke then
+				greenStroke.Transparency = 1
+			end
 
 			tween(greenBtn, 0.18, {
-				Position = UDim2.new(1, -58, 0.5, 0),
+				Position = UDim2.new(1, -54, 0.5, 0),
 				BackgroundTransparency = 0.1,
 			}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			tween(greenScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			if greenStroke then
+				tween(greenStroke, 0.14, { Transparency = 0.65 }, Enum.EasingStyle.Quad)
+			end
 		else
 			tween(greenBtn, 0.14, {
 				Position = UDim2.new(1, -46, 0.5, 0),
 				BackgroundTransparency = 1,
 			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			if greenStroke then
+				tween(greenStroke, 0.12, { Transparency = 1 }, Enum.EasingStyle.Quad)
+			end
 			local hideAnim = tween(greenScale, 0.15, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 			if hideAnim then
 				hideAnim.Completed:Connect(function()
@@ -3121,6 +3151,7 @@ function Library:CreateWindow(config)
 	}, {
 		corner(12),
 		mainGradient,
+		border(0.68, "Stroke"),
 	})
 	bindTheme(main, "BackgroundColor3", "Background")
 
@@ -3174,6 +3205,7 @@ function Library:CreateWindow(config)
 	bindTheme(titleLabel, "TextColor3", "Text")
 
 	-- Built-in Global Search
+	local topSearchStroke = border(0.82, "Stroke")
 	local topSearchContainer = create("Frame", {
 		Name = "TopSearch",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -3182,7 +3214,10 @@ function Library:CreateWindow(config)
 		BackgroundColor3 = Theme.Surface,
 		BackgroundTransparency = 0.91,
 		Parent = topBar,
-	}, { corner(7) })
+	}, {
+		corner(7),
+		topSearchStroke,
+	})
 	bindTheme(topSearchContainer, "BackgroundColor3", "Surface")
 
 	local searchIcon = create("ImageLabel", {
@@ -3230,13 +3265,19 @@ function Library:CreateWindow(config)
 		AutoButtonColor = false,
 		Visible = false,
 		Parent = topSearchContainer,
-	}, { corner(5), topClearScale })
+	}, { corner(5), border(0.75, "Stroke"), topClearScale })
 	bindTheme(topClearBtn, "BackgroundColor3", "Surface")
 	bindTheme(topClearBtn, "TextColor3", "SubText")
 
 	-- Window controls: Red = Close, Yellow = Minimize, Green = Expand / Restore
 	local function circleButton(name, xOffset, fillColor)
 		local btnScale = create("UIScale", { Scale = 1 })
+		local btnStroke = create("UIStroke", {
+			Color = Color3.fromRGB(0, 0, 0),
+			Transparency = 0.65,
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		})
 		local btn = create("TextButton", {
 			Name = name,
 			AnchorPoint = Vector2.new(1, 0.5),
@@ -3247,7 +3288,7 @@ function Library:CreateWindow(config)
 			Text = "",
 			AutoButtonColor = false,
 			Parent = topBar,
-		}, { pill(), btnScale })
+		}, { pill(), btnScale, btnStroke })
 
 		btn.InputBegan:Connect(function(input)
 			if input.UserInputType == MouseMovement then
@@ -3264,12 +3305,13 @@ function Library:CreateWindow(config)
 			end
 		end)
 
-		return btn, btnScale
+		return btn, btnScale, btnStroke
 	end
 
 	local redCloseButton = circleButton("Close", -14, Color3.fromRGB(255, 95, 86))
 	local yellowMinimizeButton = circleButton("Minimize", -34, Color3.fromRGB(255, 189, 46))
-	local greenMaximizeButton, greenMaximizeScale = circleButton("Maximize", -54, Color3.fromRGB(39, 201, 63))
+	local greenMaximizeButton, greenMaximizeScale, greenMaximizeStroke =
+		circleButton("Maximize", -54, Color3.fromRGB(39, 201, 63))
 	greenMaximizeButton.Visible = false
 	greenMaximizeScale.Scale = 0.01
 
@@ -3317,6 +3359,7 @@ function Library:CreateWindow(config)
 		Parent = tabScroll,
 	}, {
 		corner(8),
+		border(0.8, "Stroke"),
 		accentBar,
 	})
 	bindTheme(highlight, "BackgroundColor3", "Surface")
@@ -3347,7 +3390,10 @@ function Library:CreateWindow(config)
 		BackgroundTransparency = 0.92,
 		ZIndex = 3,
 		Parent = sidebar,
-	}, { corner(7) })
+	}, {
+		corner(7),
+		border(0.84, "Stroke"),
+	})
 	bindTheme(profileCard, "BackgroundColor3", "Surface")
 
 	local localPlr = Players.LocalPlayer
@@ -3363,7 +3409,7 @@ function Library:CreateWindow(config)
 		BackgroundTransparency = 0.4,
 		Image = "",
 		Parent = profileCard,
-	}, { pill() })
+	}, { pill(), border(0.75, "Stroke") })
 	bindTheme(avatarImage, "BackgroundColor3", "Muted")
 
 	if localPlr and localPlr.UserId > 0 then
@@ -3459,7 +3505,7 @@ function Library:CreateWindow(config)
 		Parent = main,
 	})
 
-	-- Truly centered Empty State overlay (outside ScrollingFrame UIListLayout)
+	-- Truly centered Empty State overlay
 	local emptyIcon = create("ImageLabel", {
 		Name = "EmptyIcon",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -3498,7 +3544,7 @@ function Library:CreateWindow(config)
 		Parent = pages,
 	}, { emptyIcon, emptyText })
 
-	-- Modern Unload Confirmation Overlay (no UIStrokes, clean softer Nevermind button)
+	-- Unload Confirmation Overlay (no UIStroke on backdrop, card, or buttons)
 	local unloadBackdrop = create("TextButton", {
 		Name = "Backdrop",
 		Size = UDim2.new(1, 0, 1, 0),
@@ -3649,7 +3695,7 @@ function Library:CreateWindow(config)
 		AutoButtonColor = false,
 		Visible = false,
 		Parent = gui,
-	}, { corner(11) })
+	}, { corner(11), border(0.7, "Stroke") })
 	bindTheme(opener, "BackgroundColor3", "Background")
 
 	local openerIcon = create("ImageLabel", {
@@ -3694,6 +3740,7 @@ function Library:CreateWindow(config)
 		_sidebarDivider = sidebarDivider,
 		_maximizeButton = greenMaximizeButton,
 		_maximizeScale = greenMaximizeScale,
+		_maximizeStroke = greenMaximizeStroke,
 		_topSearchBox = topSearchBox,
 		_unloadOverlay = unloadOverlay,
 		_unloadBackdrop = unloadBackdrop,
@@ -3739,11 +3786,20 @@ function Library:CreateWindow(config)
 			topClearScale.Scale = 0.5
 			topClearBtn.BackgroundTransparency = 1
 			topClearBtn.TextTransparency = 1
-			tween(topClearScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			tween(topClearBtn, 0.16, { BackgroundTransparency = 0.88, TextTransparency = 0 }, Enum.EasingStyle.Quad)
+			local cStroke = topClearBtn:FindFirstChildOfClass("UIStroke")
+			if cStroke then
+				cStroke.Transparency = 1
+				tween(cStroke, 0.16, { Transparency = 0.75 }, Enum.EasingStyle.Quad)
+			end
+			tween(topClearScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			tween(topClearBtn, 0.18, { BackgroundTransparency = 0.88, TextTransparency = 0 }, Enum.EasingStyle.Quad)
 		else
-			tween(topClearScale, 0.12, { Scale = 0.5 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			local anim = tween(topClearBtn, 0.12, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad)
+			local cStroke = topClearBtn:FindFirstChildOfClass("UIStroke")
+			if cStroke then
+				tween(cStroke, 0.12, { Transparency = 1 }, Enum.EasingStyle.Quad)
+			end
+			tween(topClearScale, 0.14, { Scale = 0.5 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			local anim = tween(topClearBtn, 0.14, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad)
 			if anim then
 				anim.Completed:Connect(function()
 					if not topClearShowing and topClearBtn and topClearBtn.Parent then
@@ -3763,11 +3819,13 @@ function Library:CreateWindow(config)
 	end
 
 	topSearchBox.Focused:Connect(function()
-		tween(topSearchContainer, 0.18, { BackgroundTransparency = 0.84 }, Enum.EasingStyle.Quad)
+		tween(topSearchStroke, 0.2, { Transparency = 0.35 }, Enum.EasingStyle.Quad)
+		tween(topSearchContainer, 0.2, { BackgroundTransparency = 0.84 }, Enum.EasingStyle.Quad)
 	end)
 
 	topSearchBox.FocusLost:Connect(function()
-		tween(topSearchContainer, 0.18, { BackgroundTransparency = 0.91 }, Enum.EasingStyle.Quad)
+		tween(topSearchStroke, 0.2, { Transparency = 0.82 }, Enum.EasingStyle.Quad)
+		tween(topSearchContainer, 0.2, { BackgroundTransparency = 0.91 }, Enum.EasingStyle.Quad)
 	end)
 
 	topSearchBox:GetPropertyChangedSignal("Text"):Connect(syncTopSearch)
