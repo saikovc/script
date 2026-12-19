@@ -484,6 +484,12 @@ local function getSafeGuiParent(customParent)
 	if customParent then
 		return customParent
 	end
+	if type(gethui) == "function" then
+		local ok, result = pcall(gethui)
+		if ok and result then
+			return result
+		end
+	end
 	local ok, result = pcall(function()
 		return CoreGui
 	end)
@@ -500,6 +506,7 @@ local function getSafeGuiParent(customParent)
 	local player = Players.LocalPlayer
 	return player and player:WaitForChild("PlayerGui")
 end
+
 
 local function corner(radius)
 	return create("UICorner", { CornerRadius = UDim.new(0, radius) })
