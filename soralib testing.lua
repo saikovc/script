@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.1.7
+	Sora Library v1.1.8
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.1.7")
+print("loaded 1.1.8")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -342,7 +342,7 @@ for k, v in pairs(Themes.Catppuccin) do
 end
 
 local Library = {
-	Version = "1.1.7",
+	Version = "1.1.8",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -572,13 +572,6 @@ local function nameOf(config, fallback)
 		return fallback
 	end
 	return tostring(name)
-end
-
-local function escapeRichText(text)
-	text = string.gsub(text, "&", "&amp;")
-	text = string.gsub(text, "<", "&lt;")
-	text = string.gsub(text, ">", "&gt;")
-	return text
 end
 
 local function decimalsOf(number)
@@ -1525,7 +1518,6 @@ function Tab:AddSlider(first, second)
 	}, { pill() })
 	bindTheme(fill, "BackgroundColor3", "Accent")
 
-	-- Pill thumb without UIStroke; expands & becomes 0.5 transparent while dragged
 	local pillThumb = create("Frame", {
 		Name = "PillThumb",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -2489,6 +2481,7 @@ function Window:PromptUnload(onConfirm)
 		return
 	end
 	self._pendingUnloadCallback = onConfirm
+	self._unloadGen = (self._unloadGen or 0) + 1
 	self._unloadOverlay.Visible = true
 	self._unloadBackdrop.BackgroundTransparency = 1
 	self._unloadCard.BackgroundTransparency = 1
@@ -2504,17 +2497,17 @@ function Window:PromptUnload(onConfirm)
 	self._unloadNoBtn.BackgroundTransparency = 1
 	self._unloadNoBtn.TextTransparency = 1
 
-	tween(self._unloadBackdrop, 0.18, { BackgroundTransparency = 0.52 }, Enum.EasingStyle.Quad)
-	tween(self._unloadCard, 0.18, { BackgroundTransparency = 0.24 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	tween(self._unloadBackdrop, 0.18, { BackgroundTransparency = 0.62 }, Enum.EasingStyle.Quad)
+	tween(self._unloadCard, 0.18, { BackgroundTransparency = 0.42 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	if self._unloadCardScale then
 		tween(self._unloadCardScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	end
 	if self._unloadCardStroke then
-		tween(self._unloadCardStroke, 0.14, { Transparency = 0.75 }, Enum.EasingStyle.Quad)
+		tween(self._unloadCardStroke, 0.16, { Transparency = 0.72 }, Enum.EasingStyle.Quad)
 	end
 	tween(self._unloadTitle, 0.18, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
-	tween(self._unloadYesBtn, 0.18, { BackgroundTransparency = 0.08, TextTransparency = 0 }, Enum.EasingStyle.Quad)
-	tween(self._unloadNoBtn, 0.18, { BackgroundTransparency = 0.84, TextTransparency = 0 }, Enum.EasingStyle.Quad)
+	tween(self._unloadYesBtn, 0.18, { BackgroundTransparency = 0.12, TextTransparency = 0 }, Enum.EasingStyle.Quad)
+	tween(self._unloadNoBtn, 0.18, { BackgroundTransparency = 0.86, TextTransparency = 0 }, Enum.EasingStyle.Quad)
 end
 
 function Window:_closeUnloadPrompt(confirmed)
@@ -2526,9 +2519,8 @@ function Window:_closeUnloadPrompt(confirmed)
 	self._unloadGen = (self._unloadGen or 0) + 1
 	local gen = self._unloadGen
 
-	-- Same animation style/timing as SetMinimized(false) green button hide
-	tween(self._unloadBackdrop, 0.14, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	tween(self._unloadCard, 0.14, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tween(self._unloadBackdrop, 0.15, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tween(self._unloadCard, 0.15, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	if self._unloadCardStroke then
 		tween(self._unloadCardStroke, 0.12, { Transparency = 1 }, Enum.EasingStyle.Quad)
 	end
@@ -2552,13 +2544,13 @@ function Window:_closeUnloadPrompt(confirmed)
 	end
 
 	local hideAnim = self._unloadCardScale
-		and tween(self._unloadCardScale, 0.15, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		and tween(self._unloadCardScale, 0.16, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 
 	if hideAnim then
 		hideAnim.Completed:Connect(finalize)
-		task.delay(0.18, finalize)
+		task.delay(0.2, finalize)
 	else
-		task.delay(0.16, finalize)
+		task.delay(0.18, finalize)
 	end
 end
 
@@ -2978,6 +2970,107 @@ function Window:Toggle()
 	self:SetVisible(not self._visible)
 end
 
+-- Bounce-out when appearing (yellow minimize), bounce-in when disappearing (green maximize)
+function Window:_animateGreenButton(appear, onDone)
+	local greenBtn = self._maximizeButton
+	local greenScale = self._maximizeScale
+	local greenStroke = self._maximizeStroke
+	if not greenBtn or not greenScale then
+		if onDone then
+			onDone()
+		end
+		return
+	end
+
+	self._greenAnimGen = (self._greenAnimGen or 0) + 1
+	local gen = self._greenAnimGen
+
+	if appear then
+		greenBtn.Visible = true
+		greenBtn.Position = UDim2.new(1, -48, 0.5, 0)
+		greenBtn.BackgroundTransparency = 1
+		greenScale.Scale = 0.01
+		if greenStroke then
+			greenStroke.Transparency = 1
+		end
+
+		tween(greenBtn, 0.2, {
+			Position = UDim2.new(1, -54, 0.5, 0),
+			BackgroundTransparency = 0.1,
+		}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		if greenStroke then
+			tween(greenStroke, 0.16, { Transparency = 0.65 }, Enum.EasingStyle.Quad)
+		end
+
+		-- Bounce out: overshoot to 1.16 then settle to 1
+		local popTween = tween(greenScale, 0.18, { Scale = 1.16 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		if popTween then
+			popTween.Completed:Connect(function()
+				if self._greenAnimGen ~= gen or not self._minimized then
+					return
+				end
+				local settleTween = tween(greenScale, 0.12, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+				if settleTween and onDone then
+					settleTween.Completed:Connect(function()
+						if self._greenAnimGen == gen then
+							onDone()
+						end
+					end)
+				elseif onDone then
+					onDone()
+				end
+			end)
+		else
+			greenScale.Scale = 1
+			if onDone then
+				onDone()
+			end
+		end
+	else
+		-- Bounce in: pop slightly to 1.16 then bounce/shrink into 0.01 before hiding
+		local finished = false
+		local function completeHide()
+			if finished or self._greenAnimGen ~= gen or self._minimized then
+				return
+			end
+			finished = true
+			greenBtn.Visible = false
+			if onDone then
+				onDone()
+			end
+		end
+
+		local popOut = tween(greenScale, 0.1, { Scale = 1.16 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tween(greenBtn, 0.2, {
+			Position = UDim2.new(1, -48, 0.5, 0),
+			BackgroundTransparency = 1,
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		if greenStroke then
+			tween(greenStroke, 0.16, { Transparency = 1 }, Enum.EasingStyle.Quad)
+		end
+
+		local function startShrink()
+			if self._greenAnimGen ~= gen or self._minimized then
+				return
+			end
+			local bounceIn = tween(greenScale, 0.18, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			if bounceIn then
+				bounceIn.Completed:Connect(completeHide)
+				task.delay(0.22, completeHide)
+			else
+				completeHide()
+			end
+		end
+
+		if popOut then
+			popOut.Completed:Connect(startShrink)
+			task.delay(0.14, startShrink)
+		else
+			startShrink()
+		end
+	end
+end
+
 function Window:SetMinimized(minimized)
 	minimized = minimized and true or false
 	if self._minimized == minimized then
@@ -2985,48 +3078,7 @@ function Window:SetMinimized(minimized)
 	end
 	self._minimized = minimized
 
-	local greenBtn = self._maximizeButton
-	local greenScale = self._maximizeScale
-	local greenStroke = self._maximizeStroke
-
-	if greenBtn and greenScale then
-		if minimized then
-			greenBtn.Visible = true
-			greenBtn.Position = UDim2.new(1, -46, 0.5, 0)
-			greenBtn.BackgroundTransparency = 1
-			greenScale.Scale = 0.01
-			if greenStroke then
-				greenStroke.Transparency = 1
-			end
-
-			tween(greenBtn, 0.18, {
-				Position = UDim2.new(1, -54, 0.5, 0),
-				BackgroundTransparency = 0.1,
-			}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			tween(greenScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			if greenStroke then
-				tween(greenStroke, 0.14, { Transparency = 0.65 }, Enum.EasingStyle.Quad)
-			end
-		else
-			tween(greenBtn, 0.14, {
-				Position = UDim2.new(1, -46, 0.5, 0),
-				BackgroundTransparency = 1,
-			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			if greenStroke then
-				tween(greenStroke, 0.12, { Transparency = 1 }, Enum.EasingStyle.Quad)
-			end
-			local hideAnim = tween(greenScale, 0.15, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-			if hideAnim then
-				hideAnim.Completed:Connect(function()
-					if not self._minimized then
-						greenBtn.Visible = false
-					end
-				end)
-			else
-				greenBtn.Visible = false
-			end
-		end
-	end
+	self:_animateGreenButton(minimized)
 
 	if self._topDivider then
 		tween(self._topDivider, 0.16, { BackgroundTransparency = minimized and 1 or 0.92 }, Enum.EasingStyle.Quad)
@@ -3203,35 +3255,50 @@ function Library:CreateWindow(config)
 		Parent = main,
 	}, { topDivider })
 
-	local titleText = escapeRichText(tostring(config.Title or "Sora UI"))
-	local subTitle = config.SubTitle or config.Subtitle
-	if subTitle then
-		local color = Theme.SubText
-		titleText = titleText
-			.. string.format(
-				'   <font color="rgb(%d,%d,%d)" size="11">%s</font>',
-				math.floor(color.R * 255 + 0.5),
-				math.floor(color.G * 255 + 0.5),
-				math.floor(color.B * 255 + 0.5),
-				escapeRichText(tostring(subTitle))
-			)
-	end
+	local mainTitleStr = tostring(config.Title or "Sora UI")
+	local subTitleStr = config.SubTitle or config.Subtitle
+	local hasSubTitle = subTitleStr ~= nil and tostring(subTitleStr) ~= ""
+
+	local titleGroup = create("Frame", {
+		Name = "TitleGroup",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 14, 0, 0),
+		Size = UDim2.new(0, 140, 1, 0),
+		Parent = topBar,
+	})
 
 	local titleLabel = create("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 14, 0, 0),
-		Size = UDim2.new(0, 140, 1, 0),
+		Position = UDim2.new(0, 0, 0, hasSubTitle and 7 or 0),
+		Size = UDim2.new(1, 0, 0, hasSubTitle and 17 or TOPBAR_HEIGHT),
 		FontFace = Fonts.Bold,
-		RichText = true,
-		Text = titleText,
+		Text = mainTitleStr,
 		TextColor3 = Theme.Text,
 		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		Parent = topBar,
+		Parent = titleGroup,
 	})
 	bindTheme(titleLabel, "TextColor3", "Text")
+
+	local subTitleLabel
+	if hasSubTitle then
+		subTitleLabel = create("TextLabel", {
+			Name = "SubTitle",
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, 0, 0, 24),
+			Size = UDim2.new(1, 0, 0, 14),
+			FontFace = Fonts.Regular,
+			Text = tostring(subTitleStr),
+			TextColor3 = Theme.SubText,
+			TextSize = 10.5,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = titleGroup,
+		})
+		bindTheme(subTitleLabel, "TextColor3", "SubText")
+	end
 
 	-- Built-in Global Search
 	local topSearchStroke = border(0.82, "Stroke")
@@ -3298,7 +3365,7 @@ function Library:CreateWindow(config)
 	bindTheme(topClearBtn, "BackgroundColor3", "Surface")
 	bindTheme(topClearBtn, "TextColor3", "SubText")
 
-	-- Window controls: Red = Close, Yellow = Minimize, Green = Expand / Restore
+	-- Window controls: Red = Close, Yellow = Minimize, Green = Restore
 	local function circleButton(name, xOffset, fillColor)
 		local btnScale = create("UIScale", { Scale = 1 })
 		local btnStroke = create("UIStroke", {
@@ -3573,12 +3640,12 @@ function Library:CreateWindow(config)
 		Parent = pages,
 	}, { emptyIcon, emptyText })
 
-	-- Unload Confirmation Overlay (acrylic glass + UIStroke + green-button hide anim)
+	-- Unload Confirmation Overlay (more transparent glass + UIStroke)
 	local unloadBackdrop = create("TextButton", {
 		Name = "Backdrop",
 		Size = UDim2.new(1, 0, 1, 0),
 		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-		BackgroundTransparency = 0.52,
+		BackgroundTransparency = 0.62,
 		Text = "",
 		AutoButtonColor = false,
 	})
@@ -3601,7 +3668,7 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(0, 18, 1, -48),
 		Size = UDim2.new(0.5, -24, 0, 32),
 		BackgroundColor3 = Color3.fromRGB(220, 62, 68),
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = 0.12,
 		FontFace = Fonts.SemiBold,
 		Text = "Yes",
 		TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -3615,7 +3682,7 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(1, -18, 1, -48),
 		Size = UDim2.new(0.5, -24, 0, 32),
 		BackgroundColor3 = Theme.Surface,
-		BackgroundTransparency = 0.84,
+		BackgroundTransparency = 0.86,
 		FontFace = Fonts.Medium,
 		Text = "Nevermind",
 		TextColor3 = Theme.Text,
@@ -3632,30 +3699,30 @@ function Library:CreateWindow(config)
 	end)
 	unloadYesBtn.InputEnded:Connect(function(input)
 		if input.UserInputType == MouseMovement then
-			tween(unloadYesBtn, 0.12, { BackgroundTransparency = 0.08 }, Enum.EasingStyle.Quad)
+			tween(unloadYesBtn, 0.12, { BackgroundTransparency = 0.12 }, Enum.EasingStyle.Quad)
 		end
 	end)
 
 	unloadNoBtn.InputBegan:Connect(function(input)
 		if input.UserInputType == MouseMovement then
-			tween(unloadNoBtn, 0.12, { BackgroundTransparency = 0.74 }, Enum.EasingStyle.Quad)
+			tween(unloadNoBtn, 0.12, { BackgroundTransparency = 0.76 }, Enum.EasingStyle.Quad)
 		end
 	end)
 	unloadNoBtn.InputEnded:Connect(function(input)
 		if input.UserInputType == MouseMovement then
-			tween(unloadNoBtn, 0.12, { BackgroundTransparency = 0.84 }, Enum.EasingStyle.Quad)
+			tween(unloadNoBtn, 0.12, { BackgroundTransparency = 0.86 }, Enum.EasingStyle.Quad)
 		end
 	end)
 
 	local unloadCardScale = create("UIScale", { Scale = 1 })
-	local unloadCardStroke = border(0.75, "Stroke")
+	local unloadCardStroke = border(0.72, "Stroke")
 	local unloadCard = create("Frame", {
 		Name = "UnloadCard",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
 		Size = UDim2.fromOffset(252, 110),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.24,
+		BackgroundTransparency = 0.42,
 		ZIndex = 2,
 	}, {
 		corner(10),
@@ -3774,6 +3841,7 @@ function Library:CreateWindow(config)
 		_maximizeButton = greenMaximizeButton,
 		_maximizeScale = greenMaximizeScale,
 		_maximizeStroke = greenMaximizeStroke,
+		_greenAnimGen = 0,
 		_topSearchBox = topSearchBox,
 		_unloadOverlay = unloadOverlay,
 		_unloadBackdrop = unloadBackdrop,
@@ -3894,7 +3962,7 @@ function Library:CreateWindow(config)
 		window._sidebarWidth = sidebarWidth
 		currentSize = Vector2.new(width, height)
 		root.Size = UDim2.fromOffset(width, height)
-		titleLabel.Size = UDim2.new(0, titleWidth, 1, 0)
+		titleGroup.Size = UDim2.new(0, titleWidth, 1, 0)
 		topSearchContainer.Position = UDim2.new(0, searchX, 0.5, 0)
 		topSearchContainer.Size = UDim2.new(0, searchWidth, 0, 26)
 		sidebar.Size = UDim2.new(0, activeSidebarWidth, 1, -TOPBAR_HEIGHT)
@@ -3972,18 +4040,25 @@ function Library:CreateWindow(config)
 		window:SetMinimized(true)
 	end)
 
+	local restoringFromGreen = false
 	greenMaximizeButton.Activated:Connect(function()
-		greenMaximizeScale.Scale = 0.65
-		tween(greenMaximizeScale, 0.22, { Scale = 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		task.delay(0.14, function()
-			if greenMaximizeScale and greenMaximizeScale.Parent then
-				tween(greenMaximizeScale, 0.14, { Scale = 1 }, Enum.EasingStyle.Quad)
-			end
-		end)
-
 		if window._minimized then
-			window:SetMinimized(false)
+			if restoringFromGreen then
+				return
+			end
+			restoringFromGreen = true
+			window:_animateGreenButton(false, function()
+				restoringFromGreen = false
+				window:SetMinimized(false)
+			end)
 		else
+			greenMaximizeScale.Scale = 0.65
+			tween(greenMaximizeScale, 0.22, { Scale = 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			task.delay(0.14, function()
+				if greenMaximizeScale and greenMaximizeScale.Parent then
+					tween(greenMaximizeScale, 0.14, { Scale = 1 }, Enum.EasingStyle.Quad)
+				end
+			end)
 			window:ToggleSidebar()
 		end
 	end)
