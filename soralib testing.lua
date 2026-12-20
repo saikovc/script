@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.2.0
+	Sora Library v1.2.1
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.2.0")
+print("loaded 1.2.1")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -342,7 +342,7 @@ for k, v in pairs(Themes.Catppuccin) do
 end
 
 local Library = {
-	Version = "1.2.0",
+	Version = "1.2.1",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -750,7 +750,6 @@ local function attachGlow(sources, card, stroke, onState)
 
 	local function render()
 		local hovering = isHovering()
-		-- Keep card background crisp on hover; glow the border instead
 		local background = pressed and CARD_PRESS or CARD_IDLE
 		tween(card, 0.18, { BackgroundTransparency = background }, Enum.EasingStyle.Quad)
 		if stroke then
@@ -2035,7 +2034,6 @@ function Tab:AddColorPicker(first, second)
 		Parent = header,
 	}, { corner(5), border(0.55, "Stroke") })
 
-	-- Expandable HSV body
 	local pickerBody = create("Frame", {
 		Name = "PickerBody",
 		Position = UDim2.new(0, 12, 0, ROW_HEIGHT),
@@ -2387,23 +2385,19 @@ function Tab:AddKeybind(first, second)
 end
 
 ----------------------------------------------------------------------
--- Notifications (Bell Icon, 3s Default, Smooth Inside/Outside Switch)
+-- Notifications (Layered Glint Stack + Click to Expand All)
 ----------------------------------------------------------------------
 
-local function buildNotificationCard(parentHolder, config, stackOrder, progressStartRatio)
-	local hiddenPosition = UDim2.new(0, 0, 0, 18)
-
+local function buildNotificationCard(parentHolder, config, onToggleExpand)
 	local wrapper = create("Frame", {
 		Name = "Notification",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = stackOrder,
+		Size = UDim2.new(1, 0, 0, 68),
 		Parent = parentHolder,
 	})
 
 	local progress = create("Frame", {
-		Size = UDim2.new(math.clamp(progressStartRatio or 1, 0, 1), 0, 1, 0),
+		Size = UDim2.new(1, 0, 1, 0),
 		BackgroundColor3 = Theme.Accent,
 	}, { pill() })
 	bindTheme(progress, "BackgroundColor3", "Accent")
@@ -2476,16 +2470,21 @@ local function buildNotificationCard(parentHolder, config, stackOrder, progressS
 		track,
 	})
 
-	local card = create("Frame", {
-		Position = hiddenPosition,
+	local cardStroke = border(0.75, "Stroke")
+	local card = create("TextButton", {
+		Name = "Card",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 14),
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
 		Parent = wrapper,
 	}, {
 		corner(10),
-		border(0.75, "Stroke"),
+		cardStroke,
 		create("UIPadding", {
 			PaddingTop = UDim.new(0, 10),
 			PaddingBottom = UDim.new(0, 10),
@@ -2503,32 +2502,168 @@ local function buildNotificationCard(parentHolder, config, stackOrder, progressS
 	})
 	bindTheme(card, "BackgroundColor3", "Background")
 
+	if onToggleExpand then
+		card.Activated:Connect(onToggleExpand)
+	end
+
 	titleLbl.TextTransparency = 1
 	contentLbl.TextTransparency = 1
 	bell.ImageTransparency = 1
 	progress.BackgroundTransparency = 1
 	track.BackgroundTransparency = 1
-	local cardStroke = card:FindFirstChildOfClass("UIStroke")
-	if cardStroke then
-		cardStroke.Transparency = 1
+	cardStroke.Transparency = 1
+
+	local function syncWrapperHeight()
+		if wrapper and wrapper.Parent and card and card.Parent then
+			wrapper.Size = UDim2.new(1, 0, 0, math.max(card.AbsoluteSize.Y, 56))
+		end
+	end
+	card:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncWrapperHeight)
+	task.defer(syncWrapperHeight)
+
+	return {
+		Wrapper = wrapper,
+		Card = card,
+		Progress = progress,
+		Bell = bell,
+		Title = titleLbl,
+		Content = contentLbl,
+		Track = track,
+		Stroke = cardStroke,
+		SyncHeight = syncWrapperHeight,
+	}
+end
+
+local function layoutStackInHolder(holder, items, expanded, animate)
+	if not holder or not holder.Parent then
+		return
+	end
+	local dur = animate and 0.24 or 0
+	local total = #items
+	if total == 0 then
+		holder.Size = UDim2.new(holder.Size.X.Scale, holder.Size.X.Offset, 0, 0)
+		return
 	end
 
-	tween(card, 0.25, {
-		Position = UDim2.new(0, 0, 0, 0),
-		BackgroundTransparency = 0.08,
-	}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-	tween(titleLbl, 0.22, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
-	if contentLbl.Visible then
-		tween(contentLbl, 0.22, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
-	end
-	tween(bell, 0.22, { ImageTransparency = 0 }, Enum.EasingStyle.Quad)
-	tween(progress, 0.22, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
-	tween(track, 0.22, { BackgroundTransparency = 0.9 }, Enum.EasingStyle.Quad)
-	if cardStroke then
-		tween(cardStroke, 0.22, { Transparency = 0.75 }, Enum.EasingStyle.Quad)
-	end
+	local topItem = items[total]
+	topItem.SyncHeight()
+	local topHeight = math.max(topItem.Wrapper.AbsoluteSize.Y, 64)
 
-	return wrapper, card, progress, bell, titleLbl, contentLbl, track, cardStroke
+	if expanded then
+		local currentY = 0
+		for i = total, 1, -1 do
+			local item = items[i]
+			item.SyncHeight()
+			local h = math.max(item.Wrapper.AbsoluteSize.Y, 64)
+			item.Wrapper.ZIndex = 10 + (total - i)
+			item.Card.ZIndex = 10 + (total - i)
+			if dur > 0 then
+				tween(item.Wrapper, dur, {
+					Position = UDim2.new(0, 0, 0, currentY),
+					Size = UDim2.new(1, 0, 0, h),
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				tween(item.Card, dur, {
+					Position = UDim2.new(0.5, 0, 0, 0),
+					Size = UDim2.new(1, 0, 0, 0),
+					BackgroundTransparency = 0.08,
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			else
+				item.Wrapper.Position = UDim2.new(0, 0, 0, currentY)
+				item.Wrapper.Size = UDim2.new(1, 0, 0, h)
+				item.Card.Position = UDim2.new(0.5, 0, 0, 0)
+				item.Card.Size = UDim2.new(1, 0, 0, 0)
+				item.Card.BackgroundTransparency = 0.08
+			end
+			currentY += h + 6
+		end
+		local totalH = math.max(currentY - 6, topHeight)
+		if dur > 0 then
+			tween(holder, dur, { Size = UDim2.new(holder.Size.X.Scale, holder.Size.X.Offset, 0, totalH) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		else
+			holder.Size = UDim2.new(holder.Size.X.Scale, holder.Size.X.Offset, 0, totalH)
+		end
+	else
+		-- Layered glint stack: newest at front; older peek slightly underneath like the reference image
+		local maxPeeks = 2
+		local peekStep = 6
+		local visiblePeeks = math.min(total - 1, maxPeeks)
+		local stackHeight = topHeight + visiblePeeks * peekStep
+
+		for i = 1, total do
+			local item = items[i]
+			local depthFromTop = total - i -- 0 for newest (top), 1 for 1st behind, 2 for 2nd behind
+			local z = 20 - depthFromTop
+			item.Wrapper.ZIndex = z
+			item.Card.ZIndex = z
+
+			if depthFromTop == 0 then
+				if dur > 0 then
+					tween(item.Wrapper, dur, {
+						Position = UDim2.new(0, 0, 0, 0),
+						Size = UDim2.new(1, 0, 0, topHeight),
+					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+					tween(item.Card, dur, {
+						Position = UDim2.new(0.5, 0, 0, 0),
+						Size = UDim2.new(1, 0, 0, 0),
+						BackgroundTransparency = 0.08,
+					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				else
+					item.Wrapper.Position = UDim2.new(0, 0, 0, 0)
+					item.Wrapper.Size = UDim2.new(1, 0, 0, topHeight)
+					item.Card.Position = UDim2.new(0.5, 0, 0, 0)
+					item.Card.Size = UDim2.new(1, 0, 0, 0)
+					item.Card.BackgroundTransparency = 0.08
+				end
+			elseif depthFromTop <= maxPeeks then
+				local yOffset = depthFromTop * peekStep
+				local widthInset = -depthFromTop * 10
+				local targetBg = math.clamp(0.14 + depthFromTop * 0.08, 0.14, 0.36)
+				if dur > 0 then
+					tween(item.Wrapper, dur, {
+						Position = UDim2.new(0, 0, 0, yOffset),
+						Size = UDim2.new(1, 0, 0, topHeight),
+					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+					tween(item.Card, dur, {
+						Position = UDim2.new(0.5, 0, 0, 0),
+						Size = UDim2.new(1, widthInset, 0, topHeight),
+						BackgroundTransparency = targetBg,
+					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				else
+					item.Wrapper.Position = UDim2.new(0, 0, 0, yOffset)
+					item.Wrapper.Size = UDim2.new(1, 0, 0, topHeight)
+					item.Card.Position = UDim2.new(0.5, 0, 0, 0)
+					item.Card.Size = UDim2.new(1, widthInset, 0, topHeight)
+					item.Card.BackgroundTransparency = targetBg
+				end
+			else
+				local yOffset = maxPeeks * peekStep
+				local widthInset = -maxPeeks * 10
+				if dur > 0 then
+					tween(item.Wrapper, dur, {
+						Position = UDim2.new(0, 0, 0, yOffset),
+						Size = UDim2.new(1, 0, 0, topHeight),
+					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+					tween(item.Card, dur, {
+						Position = UDim2.new(0.5, 0, 0, 0),
+						Size = UDim2.new(1, widthInset, 0, topHeight),
+						BackgroundTransparency = 0.45,
+					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				else
+					item.Wrapper.Position = UDim2.new(0, 0, 0, yOffset)
+					item.Wrapper.Size = UDim2.new(1, 0, 0, topHeight)
+					item.Card.Position = UDim2.new(0.5, 0, 0, 0)
+					item.Card.Size = UDim2.new(1, widthInset, 0, topHeight)
+					item.Card.BackgroundTransparency = 0.45
+				end
+			end
+		end
+
+		if dur > 0 then
+			tween(holder, dur, { Size = UDim2.new(holder.Size.X.Scale, holder.Size.X.Offset, 0, stackHeight) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		else
+			holder.Size = UDim2.new(holder.Size.X.Scale, holder.Size.X.Offset, 0, stackHeight)
+		end
+	end
 end
 
 local function createNotificationController(window, first, second)
@@ -2538,11 +2673,11 @@ local function createNotificationController(window, first, second)
 	local expiresAt = createdAt + duration
 
 	notificationCount += 1
-	local stackOrder = 1000000 - notificationCount
+	local stackOrder = notificationCount
 
 	local dismissed = false
 	local migrating = false
-	local currentWrapper, currentCard, currentProgress, currentBell, currentTitle, currentContent, currentTrack, currentStroke
+	local currentItem
 
 	local function shouldBeOutside()
 		return (not window._visible) or window._minimized
@@ -2557,25 +2692,52 @@ local function createNotificationController(window, first, second)
 		return math.clamp(rem / math.max(duration, 0.01), 0, 1)
 	end
 
-	local function fadeOutCard(wrapper, card, progress, bell, titleLbl, contentLbl, track, cardStroke, onDone)
+	local function refreshStacks(animate)
+		local inHolder = window._notificationHolder
+		local outHolder = window._outsideNotificationHolder
+		local inList = {}
+		local outList = {}
+
+		for _, ctrl in ipairs(window._activeNotifications) do
+			if not ctrl._isDismissed() and ctrl._item and ctrl._item.Wrapper and ctrl._item.Wrapper.Parent then
+				if ctrl._item.Wrapper.Parent == inHolder then
+					table.insert(inList, ctrl._item)
+				elseif ctrl._item.Wrapper.Parent == outHolder then
+					table.insert(outList, ctrl._item)
+				end
+			end
+		end
+
+		layoutStackInHolder(inHolder, inList, window._notificationsExpanded, animate)
+		layoutStackInHolder(outHolder, outList, window._notificationsExpanded, animate)
+	end
+
+	local function fadeOutItem(item, onDone)
+		if not item then
+			if onDone then
+				onDone()
+			end
+			return
+		end
 		local fadeDur = 0.2
-		tween(card, fadeDur, {
-			Position = UDim2.new(0, 0, 0, 14),
+		tween(item.Card, fadeDur, {
+			Position = UDim2.new(0.5, 0, 0, 14),
 			BackgroundTransparency = 1,
 		}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		tween(titleLbl, fadeDur, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
-		tween(contentLbl, fadeDur, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
-		tween(bell, fadeDur, { ImageTransparency = 1 }, Enum.EasingStyle.Quad)
-		tween(progress, fadeDur, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
-		tween(track, fadeDur, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
-		if cardStroke then
-			tween(cardStroke, fadeDur, { Transparency = 1 }, Enum.EasingStyle.Quad)
+		tween(item.Title, fadeDur, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
+		tween(item.Content, fadeDur, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
+		tween(item.Bell, fadeDur, { ImageTransparency = 1 }, Enum.EasingStyle.Quad)
+		tween(item.Progress, fadeDur, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+		tween(item.Track, fadeDur, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+		if item.Stroke then
+			tween(item.Stroke, fadeDur, { Transparency = 1 }, Enum.EasingStyle.Quad)
 		end
 
 		task.delay(fadeDur + 0.02, function()
-			if wrapper and wrapper.Parent then
-				wrapper:Destroy()
+			if item.Wrapper and item.Wrapper.Parent then
+				item.Wrapper:Destroy()
 			end
+			refreshStacks(true)
 			if onDone then
 				onDone()
 			end
@@ -2589,19 +2751,35 @@ local function createNotificationController(window, first, second)
 		local ratio = remainingRatio()
 		local remTime = math.max(0.05, expiresAt - os.clock())
 
-		local wrapper, card, progress, bell, titleLbl, contentLbl, track, cardStroke =
-			buildNotificationCard(holder, config, stackOrder, ratio)
+		local item = buildNotificationCard(holder, config, function()
+			window:SetNotificationsExpanded(not window._notificationsExpanded)
+		end)
+		item.Order = stackOrder
+		item.Progress.Size = UDim2.new(ratio, 0, 1, 0)
+		item.Card.Position = UDim2.new(0.5, 0, 0, 14)
+		item.Card.BackgroundTransparency = 1
 
-		currentWrapper = wrapper
-		currentCard = card
-		currentProgress = progress
-		currentBell = bell
-		currentTitle = titleLbl
-		currentContent = contentLbl
-		currentTrack = track
-		currentStroke = cardStroke
+		currentItem = item
 
-		tween(progress, remTime, { Size = UDim2.new(0, 0, 1, 0) }, Enum.EasingStyle.Linear)
+		tween(item.Card, 0.24, {
+			Position = UDim2.new(0.5, 0, 0, 0),
+			BackgroundTransparency = 0.08,
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		tween(item.Title, 0.22, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		if item.Content.Visible then
+			tween(item.Content, 0.22, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		end
+		tween(item.Bell, 0.22, { ImageTransparency = 0 }, Enum.EasingStyle.Quad)
+		tween(item.Progress, 0.22, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+		tween(item.Track, 0.22, { BackgroundTransparency = 0.9 }, Enum.EasingStyle.Quad)
+		if item.Stroke then
+			tween(item.Stroke, 0.22, { Transparency = 0.75 }, Enum.EasingStyle.Quad)
+		end
+		tween(item.Progress, remTime, { Size = UDim2.new(0, 0, 1, 0) }, Enum.EasingStyle.Linear)
+
+		task.defer(function()
+			refreshStacks(true)
+		end)
 	end
 
 	local function syncLocation()
@@ -2612,16 +2790,17 @@ local function createNotificationController(window, first, second)
 		if not desired or not desired.Parent then
 			return
 		end
-		if currentWrapper and currentWrapper.Parent == desired then
+		if currentItem and currentItem.Wrapper and currentItem.Wrapper.Parent == desired then
+			refreshStacks(true)
 			return
 		end
 
 		migrating = true
-		local oldW, oldC, oldP, oldB, oldT, oldCo, oldTr, oldS =
-			currentWrapper, currentCard, currentProgress, currentBell, currentTitle, currentContent, currentTrack, currentStroke
+		local oldItem = currentItem
+		currentItem = nil
 
-		if oldW and oldW.Parent then
-			fadeOutCard(oldW, oldC, oldP, oldB, oldT, oldCo, oldTr, oldS, function()
+		if oldItem and oldItem.Wrapper and oldItem.Wrapper.Parent then
+			fadeOutItem(oldItem, function()
 				migrating = false
 				if not dismissed then
 					mountInHolder(targetHolder())
@@ -2643,24 +2822,24 @@ local function createNotificationController(window, first, second)
 		if idx then
 			table.remove(window._activeNotifications, idx)
 		end
-		if currentWrapper and currentWrapper.Parent then
-			fadeOutCard(
-				currentWrapper,
-				currentCard,
-				currentProgress,
-				currentBell,
-				currentTitle,
-				currentContent,
-				currentTrack,
-				currentStroke
-			)
-		end
+		local item = currentItem
+		currentItem = nil
+		fadeOutItem(item)
 	end
 
 	controller = {
 		Dismiss = dismiss,
 		_syncLocation = syncLocation,
+		_refreshStacks = refreshStacks,
+		_isDismissed = function()
+			return dismissed
+		end,
 	}
+	controller._item = setmetatable({}, {
+		__index = function(_, k)
+			return currentItem and currentItem[k] or nil
+		end,
+	})
 
 	table.insert(window._activeNotifications, controller)
 	mountInHolder(targetHolder())
@@ -2792,9 +2971,24 @@ function Window:_refreshTabColors()
 	end
 end
 
+function Window:SetNotificationsExpanded(expanded)
+	expanded = expanded and true or false
+	if self._notificationsExpanded == expanded then
+		return
+	end
+	self._notificationsExpanded = expanded
+	local first = self._activeNotifications and self._activeNotifications[1]
+	if first and first._refreshStacks then
+		first._refreshStacks(true)
+	end
+end
+
 function Window:_syncNotifications()
 	if not self._activeNotifications then
 		return
+	end
+	if #self._activeNotifications <= 1 then
+		self._notificationsExpanded = false
 	end
 	for i = #self._activeNotifications, 1, -1 do
 		local notif = self._activeNotifications[i]
@@ -3161,7 +3355,6 @@ function Window:SelectTab(target, instant)
 			accentBar.Size = UDim2.fromOffset(3, 14)
 		end
 	else
-		-- Active tab pill squash-and-stretch slide animation
 		self._pillAnimGen = (self._pillAnimGen or 0) + 1
 		local pGen = self._pillAnimGen
 		local dist = math.abs(tab._offsetY - previous._offsetY)
@@ -3601,7 +3794,6 @@ function Library:CreateWindow(config)
 		Parent = root,
 	})
 
-	-- Compact, moderately defined shadows behind the window
 	for layer = 1, 2 do
 		create("Frame", {
 			Name = "Shadow",
@@ -3756,10 +3948,11 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(1, -5, 0.5, 0),
 		Size = UDim2.fromOffset(18, 18),
 		BackgroundColor3 = Theme.Surface,
-		BackgroundTransparency = 0.88,
+		BackgroundTransparency = 1,
 		FontFace = Fonts.Bold,
 		Text = "X",
 		TextColor3 = Theme.SubText,
+		TextTransparency = 1,
 		TextSize = 10,
 		AutoButtonColor = false,
 		Visible = false,
@@ -4146,44 +4339,30 @@ function Library:CreateWindow(config)
 		Parent = main,
 	}, { unloadBackdrop, unloadCard })
 
-	-- In-window bottom-center notification stack
+	-- In-window bottom-center layered notification stack
 	local notificationHolder = create("Frame", {
 		Name = "InWindowNotifications",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -12),
+		Position = UDim2.new(0.5, 0, 1, -14),
 		Size = UDim2.new(1, -24, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		ZIndex = 15,
 		Parent = main,
 	}, {
-		create("UISizeConstraint", { MaxSize = Vector2.new(280, 180) }),
-		create("UIListLayout", {
-			Padding = UDim.new(0, 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			VerticalAlignment = Enum.VerticalAlignment.Top,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		}),
+		create("UISizeConstraint", { MaxSize = Vector2.new(280, 320) }),
 	})
 
-	-- Outside screen-level notification stack
+	-- Outside screen-level layered notification stack
 	local outsideNotificationHolder = create("Frame", {
 		Name = "OutsideNotifications",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -16),
+		Position = UDim2.new(0.5, 0, 1, -18),
 		Size = UDim2.new(0, 290, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		ZIndex = 50,
 		Parent = gui,
 	}, {
-		create("UISizeConstraint", { MaxSize = Vector2.new(320, 240) }),
-		create("UIListLayout", {
-			Padding = UDim.new(0, 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			VerticalAlignment = Enum.VerticalAlignment.Top,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		}),
+		create("UISizeConstraint", { MaxSize = Vector2.new(320, 360) }),
 	})
 
 	-- Floating reopen button
@@ -4234,6 +4413,7 @@ function Library:CreateWindow(config)
 		_notificationHolder = notificationHolder,
 		_outsideNotificationHolder = outsideNotificationHolder,
 		_activeNotifications = {},
+		_notificationsExpanded = false,
 		_tabScroll = tabScroll,
 		_tabList = tabList,
 		_highlight = highlight,
@@ -4289,42 +4469,68 @@ function Library:CreateWindow(config)
 		window:ToggleSidebar()
 	end)
 
+	-- Animated Search Clear (X) Button
 	local topClearShowing = false
+	local topClearGen = 0
 	local function setTopClearVisible(show)
 		if topClearShowing == show then
 			return
 		end
 		topClearShowing = show
+		topClearGen += 1
+		local gen = topClearGen
+		local cStroke = topClearBtn:FindFirstChildOfClass("UIStroke")
+
 		if show then
 			topClearBtn.Visible = true
-			topClearScale.Scale = 0.5
+			topClearBtn.Rotation = -45
+			topClearScale.Scale = 0.35
 			topClearBtn.BackgroundTransparency = 1
 			topClearBtn.TextTransparency = 1
-			local cStroke = topClearBtn:FindFirstChildOfClass("UIStroke")
 			if cStroke then
 				cStroke.Transparency = 1
 				tween(cStroke, 0.16, { Transparency = 0.75 }, Enum.EasingStyle.Quad)
 			end
+			tween(topClearBtn, 0.2, { Rotation = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			tween(topClearScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			tween(topClearBtn, 0.18, { BackgroundTransparency = 0.88, TextTransparency = 0 }, Enum.EasingStyle.Quad)
 		else
-			local cStroke = topClearBtn:FindFirstChildOfClass("UIStroke")
 			if cStroke then
 				tween(cStroke, 0.12, { Transparency = 1 }, Enum.EasingStyle.Quad)
 			end
-			tween(topClearScale, 0.14, { Scale = 0.5 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tween(topClearBtn, 0.14, { Rotation = 45 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tween(topClearScale, 0.14, { Scale = 0.35 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			local anim = tween(topClearBtn, 0.14, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad)
 			if anim then
 				anim.Completed:Connect(function()
-					if not topClearShowing and topClearBtn and topClearBtn.Parent then
+					if not topClearShowing and topClearGen == gen and topClearBtn and topClearBtn.Parent then
 						topClearBtn.Visible = false
+						topClearBtn.Rotation = 0
 					end
 				end)
 			else
 				topClearBtn.Visible = false
+				topClearBtn.Rotation = 0
 			end
 		end
 	end
+
+	topClearBtn.InputBegan:Connect(function(input)
+		if input.UserInputType == MouseMovement then
+			tween(topClearScale, 0.1, { Scale = 1.15 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			tween(topClearBtn, 0.1, { TextColor3 = Theme.Text, BackgroundTransparency = 0.78 }, Enum.EasingStyle.Quad)
+		elseif isPress(input) then
+			tween(topClearScale, 0.08, { Scale = 0.78 }, Enum.EasingStyle.Quad)
+			tween(topClearBtn, 0.08, { Rotation = 90 }, Enum.EasingStyle.Quad)
+		end
+	end)
+
+	topClearBtn.InputEnded:Connect(function(input)
+		if input.UserInputType == MouseMovement or isPress(input) then
+			tween(topClearScale, 0.12, { Scale = topClearShowing and 1 or 0.35 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			tween(topClearBtn, 0.12, { TextColor3 = Theme.SubText, BackgroundTransparency = 0.88, Rotation = 0 }, Enum.EasingStyle.Quad)
+		end
+	end)
 
 	local function syncTopSearch()
 		local text = topSearchBox.Text
@@ -4344,6 +4550,7 @@ function Library:CreateWindow(config)
 
 	topSearchBox:GetPropertyChangedSignal("Text"):Connect(syncTopSearch)
 	topClearBtn.Activated:Connect(function()
+		tween(topClearScale, 0.14, { Scale = 0.65 }, Enum.EasingStyle.Quad)
 		topSearchBox.Text = ""
 		syncTopSearch()
 	end)
