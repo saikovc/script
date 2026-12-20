@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.1.8
+	Sora Library v1.1.9
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.1.8")
+print("loaded 1.1.9")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -342,7 +342,7 @@ for k, v in pairs(Themes.Catppuccin) do
 end
 
 local Library = {
-	Version = "1.1.8",
+	Version = "1.1.9",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -3002,11 +3002,10 @@ function Window:_animateGreenButton(appear, onDone)
 			tween(greenStroke, 0.16, { Transparency = 0.65 }, Enum.EasingStyle.Quad)
 		end
 
-		-- Bounce out: overshoot to 1.16 then settle to 1
 		local popTween = tween(greenScale, 0.18, { Scale = 1.16 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		if popTween then
 			popTween.Completed:Connect(function()
-				if self._greenAnimGen ~= gen or not self._minimized then
+				if self._greenAnimGen ~= gen then
 					return
 				end
 				local settleTween = tween(greenScale, 0.12, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -3027,10 +3026,9 @@ function Window:_animateGreenButton(appear, onDone)
 			end
 		end
 	else
-		-- Bounce in: pop slightly to 1.16 then bounce/shrink into 0.01 before hiding
 		local finished = false
 		local function completeHide()
-			if finished or self._greenAnimGen ~= gen or self._minimized then
+			if finished or self._greenAnimGen ~= gen then
 				return
 			end
 			finished = true
@@ -3050,7 +3048,7 @@ function Window:_animateGreenButton(appear, onDone)
 		end
 
 		local function startShrink()
-			if self._greenAnimGen ~= gen or self._minimized then
+			if self._greenAnimGen ~= gen then
 				return
 			end
 			local bounceIn = tween(greenScale, 0.18, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
@@ -3071,14 +3069,16 @@ function Window:_animateGreenButton(appear, onDone)
 	end
 end
 
-function Window:SetMinimized(minimized)
+function Window:SetMinimized(minimized, skipGreenAnim)
 	minimized = minimized and true or false
 	if self._minimized == minimized then
 		return
 	end
 	self._minimized = minimized
 
-	self:_animateGreenButton(minimized)
+	if not skipGreenAnim then
+		self:_animateGreenButton(minimized)
+	end
 
 	if self._topDivider then
 		tween(self._topDivider, 0.16, { BackgroundTransparency = minimized and 1 or 0.92 }, Enum.EasingStyle.Quad)
@@ -3336,7 +3336,7 @@ function Library:CreateWindow(config)
 		ClearTextOnFocus = false,
 		FontFace = Fonts.Regular,
 		PlaceholderColor3 = Theme.SubText,
-		PlaceholderText = tostring(config.SearchPlaceholder or "Search..."),
+		PlaceholderText = "Search",
 		Text = "",
 		TextColor3 = Theme.Text,
 		TextSize = 12,
@@ -4040,17 +4040,10 @@ function Library:CreateWindow(config)
 		window:SetMinimized(true)
 	end)
 
-	local restoringFromGreen = false
 	greenMaximizeButton.Activated:Connect(function()
 		if window._minimized then
-			if restoringFromGreen then
-				return
-			end
-			restoringFromGreen = true
-			window:_animateGreenButton(false, function()
-				restoringFromGreen = false
-				window:SetMinimized(false)
-			end)
+			window:SetMinimized(false, true)
+			window:_animateGreenButton(false)
 		else
 			greenMaximizeScale.Scale = 0.65
 			tween(greenMaximizeScale, 0.22, { Scale = 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
