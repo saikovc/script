@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.1.9
+	Sora Library v1.2.0
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.1.9")
+print("loaded 1.2.0")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -342,7 +342,7 @@ for k, v in pairs(Themes.Catppuccin) do
 end
 
 local Library = {
-	Version = "1.1.9",
+	Version = "1.2.0",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -365,11 +365,10 @@ local PROFILE_HEIGHT = 38
 local ROW_HEIGHT = 42
 local ROW_HEIGHT_WITH_DESCRIPTION = 58
 
-local CARD_IDLE = 0.88
-local CARD_HOVER = 0.8
-local CARD_PRESS = 0.72
-local STROKE_IDLE = 0.78
-local STROKE_HOVER = 0.35
+local CARD_IDLE = 0.89
+local CARD_PRESS = 0.80
+local STROKE_IDLE = 0.80
+local STROKE_HOVER = 0.22
 
 local BELL_ICON = "rbxassetid://136008595824222"
 local EMPTY_ICON = "rbxassetid://121464963737502"
@@ -592,6 +591,10 @@ local function hasEnded(input)
 	return state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel
 end
 
+local function colorToHex(color)
+	return string.format("#%02X%02X%02X", math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5))
+end
+
 local function fadeContainer(container, targetAlpha, duration, onComplete)
 	if not container or not container.Parent then
 		if onComplete then
@@ -734,7 +737,7 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 ----------------------------------------------------------------------
--- Hover / press glow
+-- Border Glow Hover / Press Feedback
 ----------------------------------------------------------------------
 
 local function attachGlow(sources, card, stroke, onState)
@@ -747,10 +750,14 @@ local function attachGlow(sources, card, stroke, onState)
 
 	local function render()
 		local hovering = isHovering()
-		local background = pressed and CARD_PRESS or hovering and CARD_HOVER or CARD_IDLE
-		tween(card, 0.2, { BackgroundTransparency = background }, Enum.EasingStyle.Quad)
+		-- Keep card background crisp on hover; glow the border instead
+		local background = pressed and CARD_PRESS or CARD_IDLE
+		tween(card, 0.18, { BackgroundTransparency = background }, Enum.EasingStyle.Quad)
 		if stroke then
-			tween(stroke, 0.2, { Transparency = hovering and STROKE_HOVER or STROKE_IDLE }, Enum.EasingStyle.Quad)
+			tween(stroke, 0.18, {
+				Transparency = pressed and 0.12 or hovering and STROKE_HOVER or STROKE_IDLE,
+				Color = hovering and Theme.Accent or Theme.Stroke,
+			}, Enum.EasingStyle.Quad)
 		end
 		if onState then
 			onState(hovering, pressed)
@@ -863,15 +870,56 @@ local function drawSideArrow(parent, pointingLeft, colorKey)
 end
 
 ----------------------------------------------------------------------
--- Element building blocks
+-- Element building blocks & Inline Tooltips
 ----------------------------------------------------------------------
 
-local function addHeader(parent, name, description, rowHeight, widthScale, widthOffset)
+local function attachTooltip(parent, ownerWindow, tooltipText, xOffset, yOffset)
+	if not tooltipText or tostring(tooltipText) == "" or not ownerWindow then
+		return nil
+	end
+
+	local badge = create("TextButton", {
+		Name = "TooltipBadge",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, xOffset, 0, yOffset),
+		Size = UDim2.fromOffset(15, 15),
+		BackgroundColor3 = Theme.Surface,
+		BackgroundTransparency = 0.85,
+		FontFace = Fonts.Bold,
+		Text = "?",
+		TextColor3 = Theme.SubText,
+		TextSize = 10,
+		AutoButtonColor = false,
+		ZIndex = 4,
+		Parent = parent,
+	}, { pill(), border(0.75, "Stroke") })
+	bindTheme(badge, "BackgroundColor3", "Surface")
+	bindTheme(badge, "TextColor3", "SubText")
+
+	local text = tostring(tooltipText)
+	badge.InputBegan:Connect(function(input)
+		if input.UserInputType == MouseMovement or input.UserInputType == Touch then
+			tween(badge, 0.14, { TextColor3 = Theme.Accent, BackgroundTransparency = 0.72 }, Enum.EasingStyle.Quad)
+			ownerWindow:_showTooltip(text, badge)
+		end
+	end)
+	badge.InputEnded:Connect(function(input)
+		if input.UserInputType == MouseMovement or input.UserInputType == Touch then
+			tween(badge, 0.14, { TextColor3 = Theme.SubText, BackgroundTransparency = 0.85 }, Enum.EasingStyle.Quad)
+			ownerWindow:_hideTooltip(badge)
+		end
+	end)
+
+	return badge
+end
+
+local function addHeader(parent, name, description, rowHeight, widthScale, widthOffset, tooltip, ownerWindow)
+	local titleHeight = description and 18 or rowHeight
 	local title = create("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 14, 0, description and 10 or 0),
-		Size = UDim2.new(widthScale, widthOffset, 0, description and 18 or rowHeight),
+		Size = UDim2.new(widthScale, tooltip and (widthOffset - 22) or widthOffset, 0, titleHeight),
 		FontFace = Fonts.SemiBold,
 		Text = name,
 		TextColor3 = Theme.Text,
@@ -881,6 +929,23 @@ local function addHeader(parent, name, description, rowHeight, widthScale, width
 		Parent = parent,
 	})
 	bindTheme(title, "TextColor3", "Text")
+
+	if tooltip and tostring(tooltip) ~= "" and ownerWindow then
+		local badgeY = description and 19 or (rowHeight / 2)
+		local badge = attachTooltip(parent, ownerWindow, tooltip, 14, badgeY)
+		if badge then
+			local function syncPos()
+				if not title or not title.Parent or not badge or not badge.Parent then
+					return
+				end
+				local textWidth = math.min(title.TextBounds.X, math.max(title.AbsoluteSize.X, 1))
+				badge.Position = UDim2.new(0, 14 + textWidth + 6, 0, badgeY)
+			end
+			title:GetPropertyChangedSignal("TextBounds"):Connect(syncPos)
+			title:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncPos)
+			task.defer(syncPos)
+		end
+	end
 
 	if description then
 		local desc = create("TextLabel", {
@@ -1292,18 +1357,18 @@ function Tab:AddButton(first, second)
 	local config = resolveConfig(first, second)
 	local btnName = nameOf(config, "Button")
 	local card, stroke = self:_card(rowHeightFor(config), true)
-	local title = addHeader(card, btnName, config.Description, ROW_HEIGHT, 1, -52)
+	local title = addHeader(card, btnName, config.Description, ROW_HEIGHT, 1, -52, config.Tooltip, self._window)
 
 	local arrow = drawChevron(card, -90)
 	arrow.Position = UDim2.new(1, -20, 0.5, 0)
 
-	local isHovering = attachGlow({ card }, card, stroke, function(hovering)
+	attachGlow({ card }, card, stroke, function(hovering)
 		tween(arrow, 0.25, { Position = UDim2.new(1, hovering and -16 or -20, 0.5, 0) })
 	end)
 
 	local function fire()
-		card.BackgroundTransparency = 0.65
-		tween(card, 0.45, { BackgroundTransparency = isHovering() and CARD_HOVER or CARD_IDLE }, Enum.EasingStyle.Quad)
+		card.BackgroundTransparency = 0.72
+		tween(card, 0.4, { BackgroundTransparency = CARD_IDLE }, Enum.EasingStyle.Quad)
 		safeCall(config.Callback)
 	end
 
@@ -1332,7 +1397,7 @@ function Tab:AddDestroyButton(first, second)
 
 	local btnName = nameOf(config, "Destroy UI")
 	local card, stroke = self:_card(rowHeightFor(config), true)
-	local title = addHeader(card, btnName, config.Description, ROW_HEIGHT, 1, -92)
+	local title = addHeader(card, btnName, config.Description, ROW_HEIGHT, 1, -92, config.Tooltip, self._window)
 	title.TextColor3 = Color3.fromRGB(245, 102, 102)
 
 	local pillBadge = create("Frame", {
@@ -1386,7 +1451,7 @@ function Tab:AddToggle(first, second)
 	local pressed = false
 
 	local card, stroke = self:_card(rowHeightFor(config), true)
-	addHeader(card, toggleName, config.Description, ROW_HEIGHT, 1, -76)
+	addHeader(card, toggleName, config.Description, ROW_HEIGHT, 1, -76, config.Tooltip, self._window)
 
 	local track = create("Frame", {
 		Name = "Switch",
@@ -1473,7 +1538,7 @@ function Tab:AddSlider(first, second)
 	local hasDescription = config.Description ~= nil
 
 	local card, stroke = self:_card(hasDescription and 74 or 58, false)
-	addHeader(card, sliderName, config.Description, 36, 1, -100)
+	addHeader(card, sliderName, config.Description, 36, 1, -100, config.Tooltip, self._window)
 
 	local valueLabel = create("TextLabel", {
 		Name = "Value",
@@ -1644,7 +1709,7 @@ function Tab:AddDropdown(first, second)
 		AutoButtonColor = false,
 		Parent = card,
 	})
-	addHeader(header, ddName, nil, ROW_HEIGHT, 0.5, -14)
+	addHeader(header, ddName, nil, ROW_HEIGHT, 0.5, -14, config.Tooltip, self._window)
 
 	local valueLabel = create("TextLabel", {
 		Name = "Value",
@@ -1912,6 +1977,7 @@ function Tab:AddThemePicker(first, second)
 		Options = config.Options or themeNames,
 		Default = config.Default or Library.ActiveTheme,
 		Flag = config.Flag,
+		Tooltip = config.Tooltip,
 		Callback = function(chosen)
 			if win then
 				win:SetTheme(chosen)
@@ -1923,11 +1989,235 @@ function Tab:AddThemePicker(first, second)
 	})
 end
 
+function Tab:AddColorPicker(first, second)
+	local config = resolveConfig(first, second)
+	local cpName = nameOf(config, "Color Picker")
+	local initialColor = typeof(config.Default) == "Color3" and config.Default or Color3.fromRGB(110, 165, 255)
+	local hue, sat, val = initialColor:ToHSV()
+	local open = false
+	local page = self._page
+	local EXPANDED_HEIGHT = ROW_HEIGHT + 132
+
+	local card, stroke = self:_card(ROW_HEIGHT, false)
+	card.ClipsDescendants = true
+
+	local header = create("TextButton", {
+		Name = "Header",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
+		Text = "",
+		AutoButtonColor = false,
+		Parent = card,
+	})
+	addHeader(header, cpName, nil, ROW_HEIGHT, 1, -118, config.Tooltip, self._window)
+
+	local hexLabel = create("TextLabel", {
+		Name = "Hex",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -50, 0.5, 0),
+		Size = UDim2.fromOffset(60, 20),
+		FontFace = Fonts.Medium,
+		Text = colorToHex(initialColor),
+		TextColor3 = Theme.SubText,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = header,
+	})
+	bindTheme(hexLabel, "TextColor3", "SubText")
+
+	local swatch = create("Frame", {
+		Name = "Swatch",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(28, 18),
+		BackgroundColor3 = initialColor,
+		Parent = header,
+	}, { corner(5), border(0.55, "Stroke") })
+
+	-- Expandable HSV body
+	local pickerBody = create("Frame", {
+		Name = "PickerBody",
+		Position = UDim2.new(0, 12, 0, ROW_HEIGHT),
+		Size = UDim2.new(1, -24, 0, 120),
+		BackgroundTransparency = 1,
+		Parent = card,
+	})
+
+	local svSquare = create("TextButton", {
+		Name = "SVSquare",
+		Position = UDim2.new(0, 0, 0, 0),
+		Size = UDim2.new(1, 0, 0, 96),
+		BackgroundColor3 = Color3.fromHSV(hue, 1, 1),
+		Text = "",
+		AutoButtonColor = false,
+		ClipsDescendants = true,
+		Parent = pickerBody,
+	}, { corner(6), border(0.75, "Stroke") })
+
+	create("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		ZIndex = 2,
+		Parent = svSquare,
+	}, {
+		corner(6),
+		create("UIGradient", {
+			Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
+			Transparency = NumberSequence.new(0, 1),
+		}),
+	})
+
+	create("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		ZIndex = 3,
+		Parent = svSquare,
+	}, {
+		corner(6),
+		create("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.fromRGB(0, 0, 0), Color3.fromRGB(0, 0, 0)),
+			Transparency = NumberSequence.new(1, 0),
+		}),
+	})
+
+	local svCursor = create("Frame", {
+		Name = "Cursor",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(sat, 0, 1 - val, 0),
+		Size = UDim2.fromOffset(10, 10),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		ZIndex = 5,
+		Parent = svSquare,
+	}, {
+		pill(),
+		create("UIStroke", { Color = Color3.fromRGB(0, 0, 0), Thickness = 1.5, Transparency = 0.25 }),
+	})
+
+	local hueBar = create("TextButton", {
+		Name = "HueBar",
+		Position = UDim2.new(0, 0, 0, 106),
+		Size = UDim2.new(1, 0, 0, 12),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		Text = "",
+		AutoButtonColor = false,
+		Parent = pickerBody,
+	}, {
+		pill(),
+		border(0.75, "Stroke"),
+		create("UIGradient", {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+				ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
+				ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
+				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 255)),
+				ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 0, 255)),
+				ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 0)),
+			}),
+		}),
+	})
+
+	local hueCursor = create("Frame", {
+		Name = "HueCursor",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(hue, 0, 0.5, 0),
+		Size = UDim2.fromOffset(10, 14),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		ZIndex = 4,
+		Parent = hueBar,
+	}, {
+		corner(3),
+		create("UIStroke", { Color = Color3.fromRGB(0, 0, 0), Thickness = 1.2, Transparency = 0.25 }),
+	})
+
+	local element = { Value = initialColor }
+
+	local function applyColor(silent)
+		local color = Color3.fromHSV(hue, sat, val)
+		element.Value = color
+		setFlag(config, color)
+		swatch.BackgroundColor3 = color
+		svSquare.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
+		svCursor.Position = UDim2.new(sat, 0, 1 - val, 0)
+		hueCursor.Position = UDim2.new(hue, 0, 0.5, 0)
+		hexLabel.Text = colorToHex(color)
+		if not silent then
+			safeCall(config.Callback, color)
+		end
+	end
+
+	function element:Set(color, silent)
+		if typeof(color) ~= "Color3" then
+			return
+		end
+		hue, sat, val = color:ToHSV()
+		applyColor(silent)
+	end
+
+	function element:Get()
+		return element.Value
+	end
+
+	function element:SetOpen(isOpen)
+		open = isOpen and true or false
+		tween(card, 0.28, { Size = UDim2.new(1, 0, 0, open and EXPANDED_HEIGHT or ROW_HEIGHT) })
+	end
+
+	local function updateSV(pos)
+		local w = math.max(svSquare.AbsoluteSize.X, 1)
+		local h = math.max(svSquare.AbsoluteSize.Y, 1)
+		sat = math.clamp((pos.X - svSquare.AbsolutePosition.X) / w, 0, 1)
+		val = 1 - math.clamp((pos.Y - svSquare.AbsolutePosition.Y) / h, 0, 1)
+		applyColor(false)
+	end
+
+	local function updateHue(pos)
+		local w = math.max(hueBar.AbsoluteSize.X, 1)
+		hue = math.clamp((pos.X - hueBar.AbsolutePosition.X) / w, 0, 1)
+		applyColor(false)
+	end
+
+	svSquare.InputBegan:Connect(function(input)
+		if not isPress(input) then
+			return
+		end
+		page.ScrollingEnabled = false
+		updateSV(input.Position)
+		startDrag(input, updateSV, function()
+			page.ScrollingEnabled = true
+		end)
+	end)
+
+	hueBar.InputBegan:Connect(function(input)
+		if not isPress(input) then
+			return
+		end
+		page.ScrollingEnabled = false
+		updateHue(input.Position)
+		startDrag(input, updateHue, function()
+			page.ScrollingEnabled = true
+		end)
+	end)
+
+	header.Activated:Connect(function()
+		element:SetOpen(not open)
+	end)
+
+	attachGlow({ header }, card, stroke)
+	setFlag(config, initialColor)
+
+	local finished = finishElement(element, card, cpName .. " color picker", self)
+	self:_registerSearchable(finished, cpName .. " color picker")
+	return finished
+end
+
 function Tab:AddInput(first, second)
 	local config = resolveConfig(first, second)
 	local inputName = nameOf(config, "Input")
 	local card, stroke = self:_card(rowHeightFor(config), false)
-	addHeader(card, inputName, config.Description, ROW_HEIGHT, 0.55, -22)
+	addHeader(card, inputName, config.Description, ROW_HEIGHT, 0.55, -22, config.Tooltip, self._window)
 
 	local boxStroke = border(0.82, "Stroke")
 	local box = create("TextBox", {
@@ -2006,7 +2296,7 @@ function Tab:AddKeybind(first, second)
 	local listening = false
 
 	local card, stroke = self:_card(rowHeightFor(config), true)
-	addHeader(card, kbName, config.Description, ROW_HEIGHT, 1, -116)
+	addHeader(card, kbName, config.Description, ROW_HEIGHT, 1, -116, config.Tooltip, self._window)
 
 	local badge = create("TextLabel", {
 		Name = "Key",
@@ -2454,6 +2744,48 @@ function Window:_track(connection)
 	return connection
 end
 
+function Window:_showTooltip(text, source)
+	if not self._tooltipFrame or not self._tooltipLabel or not source then
+		return
+	end
+	self._tooltipOwner = source
+	self._tooltipLabel.Text = tostring(text)
+	self._tooltipFrame.Visible = true
+
+	local pos = source.AbsolutePosition
+	local size = source.AbsoluteSize
+	local guiSize = self._gui.AbsoluteSize
+	local tipX = math.clamp(pos.X + size.X + 8, 8, math.max(guiSize.X - 210, 8))
+	local tipY = math.clamp(pos.Y - 6, 8, math.max(guiSize.Y - 40, 8))
+
+	self._tooltipFrame.Position = UDim2.fromOffset(tipX, tipY)
+	self._tooltipScale.Scale = 0.9
+	tween(self._tooltipFrame, 0.14, { BackgroundTransparency = 0.08 }, Enum.EasingStyle.Quad)
+	tween(self._tooltipLabel, 0.14, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+	tween(self._tooltipStroke, 0.14, { Transparency = 0.65 }, Enum.EasingStyle.Quad)
+	tween(self._tooltipScale, 0.16, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+end
+
+function Window:_hideTooltip(source)
+	if not self._tooltipFrame or (source and self._tooltipOwner ~= source) then
+		return
+	end
+	self._tooltipOwner = nil
+	tween(self._tooltipFrame, 0.12, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+	tween(self._tooltipLabel, 0.12, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
+	tween(self._tooltipStroke, 0.12, { Transparency = 1 }, Enum.EasingStyle.Quad)
+	local anim = tween(self._tooltipScale, 0.12, { Scale = 0.92 }, Enum.EasingStyle.Quad)
+	if anim then
+		anim.Completed:Connect(function()
+			if not self._tooltipOwner and self._tooltipFrame and self._tooltipFrame.Parent then
+				self._tooltipFrame.Visible = false
+			end
+		end)
+	else
+		self._tooltipFrame.Visible = false
+	end
+end
+
 function Window:_refreshTabColors()
 	for _, tab in ipairs(self._tabs) do
 		self:_renderTab(tab)
@@ -2818,12 +3150,38 @@ function Window:SelectTab(target, instant)
 	end
 
 	local highlight = self._highlight
+	local accentBar = self._accentBar
 	local highlightPosition = UDim2.new(0, TAB_PADDING, 0, tab._offsetY)
+
 	if instant or not previous then
 		highlight.Position = highlightPosition
+		highlight.Size = UDim2.new(1, -TAB_PADDING * 2, 0, TAB_HEIGHT)
 		highlight.Visible = true
+		if accentBar then
+			accentBar.Size = UDim2.fromOffset(3, 14)
+		end
 	else
-		tween(highlight, 0.4, { Position = highlightPosition })
+		-- Active tab pill squash-and-stretch slide animation
+		self._pillAnimGen = (self._pillAnimGen or 0) + 1
+		local pGen = self._pillAnimGen
+		local dist = math.abs(tab._offsetY - previous._offsetY)
+		local stretchH = math.min(TAB_HEIGHT + dist * 0.28, TAB_HEIGHT + 18)
+
+		tween(highlight, 0.14, { Size = UDim2.new(1, -TAB_PADDING * 2, 0, stretchH) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tween(highlight, 0.36, { Position = highlightPosition }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		if accentBar then
+			tween(accentBar, 0.14, { Size = UDim2.fromOffset(3, 22) }, Enum.EasingStyle.Quad)
+		end
+
+		task.delay(0.14, function()
+			if self._pillAnimGen ~= pGen then
+				return
+			end
+			tween(highlight, 0.24, { Size = UDim2.new(1, -TAB_PADDING * 2, 0, TAB_HEIGHT) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			if accentBar then
+				tween(accentBar, 0.24, { Size = UDim2.fromOffset(3, 14) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			end
+		end)
 	end
 
 	for _, other in ipairs(self._tabs) do
@@ -2951,6 +3309,7 @@ function Window:SetVisible(visible)
 			end
 		end)
 	else
+		self:_hideTooltip()
 		fadeContainer(root, 1, 0.24, function()
 			if self._visGen == gen and not self._visible then
 				root.Visible = false
@@ -2970,7 +3329,6 @@ function Window:Toggle()
 	self:SetVisible(not self._visible)
 end
 
--- Bounce-out when appearing (yellow minimize), bounce-in when disappearing (green maximize)
 function Window:_animateGreenButton(appear, onDone)
 	local greenBtn = self._maximizeButton
 	local greenScale = self._maximizeScale
@@ -3075,6 +3433,9 @@ function Window:SetMinimized(minimized, skipGreenAnim)
 		return
 	end
 	self._minimized = minimized
+	if minimized then
+		self:_hideTooltip()
+	end
 
 	if not skipGreenAnim then
 		self:_animateGreenButton(minimized)
@@ -3169,6 +3530,49 @@ function Library:CreateWindow(config)
 		DisplayOrder = tonumber(config.DisplayOrder) or 2147483647,
 		Parent = guiParent,
 	})
+
+	-- Floating Tooltip Pill
+	local tooltipScale = create("UIScale", { Scale = 1 })
+	local tooltipStroke = border(1, "Stroke")
+	local tooltipLabel = create("TextLabel", {
+		Name = "Label",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		FontFace = Fonts.Regular,
+		Text = "",
+		TextColor3 = Theme.Text,
+		TextTransparency = 1,
+		TextSize = 11,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, {
+		create("UISizeConstraint", { MaxSize = Vector2.new(200, 120) }),
+	})
+	bindTheme(tooltipLabel, "TextColor3", "Text")
+
+	local tooltipFrame = create("Frame", {
+		Name = "Tooltip",
+		Size = UDim2.fromOffset(0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundColor3 = Theme.Background,
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 100,
+		Parent = gui,
+	}, {
+		corner(7),
+		tooltipScale,
+		tooltipStroke,
+		create("UIPadding", {
+			PaddingTop = UDim.new(0, 6),
+			PaddingBottom = UDim.new(0, 6),
+			PaddingLeft = UDim.new(0, 9),
+			PaddingRight = UDim.new(0, 9),
+		}),
+		tooltipLabel,
+	})
+	bindTheme(tooltipFrame, "BackgroundColor3", "Background")
 
 	local function viewport()
 		local size = gui.AbsoluteSize
@@ -3282,9 +3686,8 @@ function Library:CreateWindow(config)
 	})
 	bindTheme(titleLabel, "TextColor3", "Text")
 
-	local subTitleLabel
 	if hasSubTitle then
-		subTitleLabel = create("TextLabel", {
+		local subTitleLabel = create("TextLabel", {
 			Name = "SubTitle",
 			BackgroundTransparency = 1,
 			Position = UDim2.new(0, 0, 0, 24),
@@ -3640,7 +4043,7 @@ function Library:CreateWindow(config)
 		Parent = pages,
 	}, { emptyIcon, emptyText })
 
-	-- Unload Confirmation Overlay (more transparent glass + UIStroke)
+	-- Unload Confirmation Overlay
 	local unloadBackdrop = create("TextButton", {
 		Name = "Backdrop",
 		Size = UDim2.new(1, 0, 1, 0),
@@ -3834,6 +4237,13 @@ function Library:CreateWindow(config)
 		_tabScroll = tabScroll,
 		_tabList = tabList,
 		_highlight = highlight,
+		_accentBar = accentBar,
+		_pillAnimGen = 0,
+		_tooltipFrame = tooltipFrame,
+		_tooltipLabel = tooltipLabel,
+		_tooltipScale = tooltipScale,
+		_tooltipStroke = tooltipStroke,
+		_tooltipOwner = nil,
 		_opener = opener,
 		_showOpener = showOpener,
 		_topDivider = topDivider,
