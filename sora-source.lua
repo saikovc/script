@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.2.2
+	Sora Library v1.2.3
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.2.2")
+print("loaded 1.2.3")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -342,7 +342,7 @@ for k, v in pairs(Themes.Catppuccin) do
 end
 
 local Library = {
-	Version = "1.2.1",
+	Version = "1.2.3",
 	Flags = {},
 	Theme = Theme,
 	Themes = Themes,
@@ -657,6 +657,63 @@ local function colorToHex(color)
 	return string.format("#%02X%02X%02X", math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5))
 end
 
+local function setContainerAlphaInstant(container, targetAlpha)
+	if not container or not container.Parent then
+		return
+	end
+	local function applyOne(obj)
+		if obj:IsA("GuiObject") then
+			local baseBg = obj:GetAttribute("_BaseBgTrans")
+			if baseBg == nil then
+				baseBg = obj.BackgroundTransparency
+				obj:SetAttribute("_BaseBgTrans", baseBg)
+			end
+			if baseBg < 1 then
+				obj.BackgroundTransparency = targetAlpha >= 1 and 1 or math.clamp(baseBg + (1 - baseBg) * targetAlpha, 0, 1)
+			end
+
+			if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+				local baseTxt = obj:GetAttribute("_BaseTextTrans")
+				if baseTxt == nil then
+					baseTxt = obj.TextTransparency
+					obj:SetAttribute("_BaseTextTrans", baseTxt)
+				end
+				obj.TextTransparency = targetAlpha >= 1 and 1 or math.clamp(baseTxt + (1 - baseTxt) * targetAlpha, 0, 1)
+			end
+
+			if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
+				local baseImg = obj:GetAttribute("_BaseImgTrans")
+				if baseImg == nil then
+					baseImg = obj.ImageTransparency
+					obj:SetAttribute("_BaseImgTrans", baseImg)
+				end
+				obj.ImageTransparency = targetAlpha >= 1 and 1 or math.clamp(baseImg + (1 - baseImg) * targetAlpha, 0, 1)
+			end
+
+			if obj:IsA("ScrollingFrame") then
+				local baseBar = obj:GetAttribute("_BaseBarTrans")
+				if baseBar == nil then
+					baseBar = obj.ScrollBarImageTransparency
+					obj:SetAttribute("_BaseBarTrans", baseBar)
+				end
+				obj.ScrollBarImageTransparency = targetAlpha >= 1 and 1 or math.clamp(baseBar + (1 - baseBar) * targetAlpha, 0, 1)
+			end
+		elseif obj:IsA("UIStroke") then
+			local baseStroke = obj:GetAttribute("_BaseStrokeTrans")
+			if baseStroke == nil then
+				baseStroke = obj.Transparency
+				obj:SetAttribute("_BaseStrokeTrans", baseStroke)
+			end
+			obj.Transparency = targetAlpha >= 1 and 1 or math.clamp(baseStroke + (1 - baseStroke) * targetAlpha, 0, 1)
+		end
+	end
+
+	applyOne(container)
+	for _, desc in ipairs(container:GetDescendants()) do
+		applyOne(desc)
+	end
+end
+
 local function fadeContainer(container, targetAlpha, duration, onComplete)
 	if not container or not container.Parent then
 		if onComplete then
@@ -665,6 +722,14 @@ local function fadeContainer(container, targetAlpha, duration, onComplete)
 		return
 	end
 	duration = duration or 0.25
+	if duration <= 0 then
+		setContainerAlphaInstant(container, targetAlpha)
+		if onComplete then
+			onComplete()
+		end
+		return
+	end
+
 	local lastTween = nil
 
 	local function applyOne(obj)
@@ -1905,7 +1970,7 @@ function Tab:AddDropdown(first, second)
 				AutoButtonColor = false,
 				LayoutOrder = index,
 				Parent = list,
-			}, { corner(6), border(0.85, "Stroke") })
+			}, { corner(6) })
 			bindTheme(button, "BackgroundColor3", "Surface")
 
 			local label = create("TextLabel", {
@@ -3389,8 +3454,64 @@ function Window:_renderTab(tab)
 	end
 end
 
+local function setPageFadeAlphaInstant(page, alpha)
+	if not page or not page.Parent then
+		return
+	end
+	for _, desc in ipairs(page:GetDescendants()) do
+		if desc:IsA("GuiObject") then
+			local baseBg = desc:GetAttribute("_TabBaseBg")
+			if baseBg == nil then
+				baseBg = desc.BackgroundTransparency
+				desc:SetAttribute("_TabBaseBg", baseBg)
+			end
+			if baseBg < 1 then
+				desc.BackgroundTransparency = alpha >= 1 and 1 or math.clamp(baseBg + (1 - baseBg) * alpha, 0, 1)
+			end
+
+			if desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
+				local baseTxt = desc:GetAttribute("_TabBaseTxt")
+				if baseTxt == nil then
+					baseTxt = desc.TextTransparency
+					desc:SetAttribute("_TabBaseTxt", baseTxt)
+				end
+				desc.TextTransparency = alpha >= 1 and 1 or math.clamp(baseTxt + (1 - baseTxt) * alpha, 0, 1)
+			end
+
+			if desc:IsA("ImageLabel") or desc:IsA("ImageButton") then
+				local baseImg = desc:GetAttribute("_TabBaseImg")
+				if baseImg == nil then
+					baseImg = desc.ImageTransparency
+					desc:SetAttribute("_TabBaseImg", baseImg)
+				end
+				desc.ImageTransparency = alpha >= 1 and 1 or math.clamp(baseImg + (1 - baseImg) * alpha, 0, 1)
+			end
+
+			if desc:IsA("ScrollingFrame") then
+				local baseBar = desc:GetAttribute("_TabBaseBar")
+				if baseBar == nil then
+					baseBar = desc.ScrollBarImageTransparency
+					desc:SetAttribute("_TabBaseBar", baseBar)
+				end
+				desc.ScrollBarImageTransparency = alpha >= 1 and 1 or math.clamp(baseBar + (1 - baseBar) * alpha, 0, 1)
+			end
+		elseif desc:IsA("UIStroke") then
+			local baseStroke = desc:GetAttribute("_TabBaseStroke")
+			if baseStroke == nil then
+				baseStroke = desc.Transparency
+				desc:SetAttribute("_TabBaseStroke", baseStroke)
+			end
+			desc.Transparency = alpha >= 1 and 1 or math.clamp(baseStroke + (1 - baseStroke) * alpha, 0, 1)
+		end
+	end
+end
+
 local function setPageFadeAlpha(page, alpha, duration)
 	if not page or not page.Parent then
+		return nil
+	end
+	if duration <= 0 then
+		setPageFadeAlphaInstant(page, alpha)
 		return nil
 	end
 	local lastAnim = nil
@@ -3434,7 +3555,7 @@ local function setPageFadeAlpha(page, alpha, duration)
 			end
 
 			if next(goal) ~= nil then
-				local tw = tween(desc, duration, goal, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+				local tw = tween(desc, duration, goal, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 				if tw then
 					lastAnim = tw
 				end
@@ -3446,7 +3567,7 @@ local function setPageFadeAlpha(page, alpha, duration)
 				desc:SetAttribute("_TabBaseStroke", baseStroke)
 			end
 			local goalStroke = alpha >= 1 and 1 or math.clamp(baseStroke + (1 - baseStroke) * alpha, 0, 1)
-			local tw = tween(desc, duration, { Transparency = goalStroke }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+			local tw = tween(desc, duration, { Transparency = goalStroke }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			if tw then
 				lastAnim = tw
 			end
@@ -3493,7 +3614,6 @@ function Window:SelectTab(target, instant)
 			accentBar.Size = UDim2.fromOffset(3, 14)
 		end
 	else
-		-- Slightly reduced bounce so the pill glides smoothly with minimal overshoot
 		self._pillAnimGen = (self._pillAnimGen or 0) + 1
 		local pGen = self._pillAnimGen
 		local dist = math.abs(tab._offsetY - previous._offsetY)
@@ -3529,41 +3649,57 @@ function Window:SelectTab(target, instant)
 
 	if instant or not previous then
 		page.Position = UDim2.new(0, 0, 0, 0)
+		setPageFadeAlphaInstant(page, 0)
 		page.Visible = true
 		if previous then
 			previous._page.Visible = false
 		end
 	else
-		-- Smooth left/right fade + slide transition
+		-- Sequential non-overlapping transition:
+		-- 1) Old tab slides & fades out smoothly
+		-- 2) Once hidden, new tab slides in & fades in smoothly (never layered together)
 		local dir = tab._index > previous._index and 1 or -1
 		local slideOffset = dir * 26
-		local transDur = 0.28
+		local outDur = 0.22
+		local inDur = 0.28
 
+		page.Visible = false
 		page.Position = UDim2.fromOffset(slideOffset, 0)
-		page.Visible = true
-		setPageFadeAlpha(page, 1, 0)
-		tween(page, transDur, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-		setPageFadeAlpha(page, 0, transDur)
+		setPageFadeAlphaInstant(page, 1)
 
 		local oldPage = previous._page
-		tween(oldPage, transDur * 0.85, { Position = UDim2.fromOffset(-slideOffset * 0.75, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-		local exitFade = setPageFadeAlpha(oldPage, 1, transDur * 0.85)
+		oldPage.Visible = true
+		tween(oldPage, outDur, { Position = UDim2.fromOffset(-slideOffset, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		local exitFade = setPageFadeAlpha(oldPage, 1, outDur)
+
+		local startedIncoming = false
+		local function revealNewTab()
+			if startedIncoming or self._tabSwitchGen ~= switchToken then
+				return
+			end
+			startedIncoming = true
+
+			if oldPage and oldPage.Parent then
+				oldPage.Visible = false
+				oldPage.Position = UDim2.fromOffset(0, 0)
+				setPageFadeAlphaInstant(oldPage, 0)
+			end
+
+			if not page or not page.Parent or self._current ~= tab then
+				return
+			end
+			page.Position = UDim2.fromOffset(slideOffset, 0)
+			setPageFadeAlphaInstant(page, 1)
+			page.Visible = true
+			tween(page, inDur, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			setPageFadeAlpha(page, 0, inDur)
+		end
+
 		if exitFade then
-			exitFade.Completed:Connect(function()
-				if self._tabSwitchGen == switchToken and self._current ~= previous then
-					oldPage.Visible = false
-					oldPage.Position = UDim2.fromOffset(0, 0)
-					setPageFadeAlpha(oldPage, 0, 0)
-				end
-			end)
+			exitFade.Completed:Connect(revealNewTab)
+			task.delay(outDur + 0.02, revealNewTab)
 		else
-			task.delay(transDur, function()
-				if self._tabSwitchGen == switchToken and self._current ~= previous then
-					oldPage.Visible = false
-					oldPage.Position = UDim2.fromOffset(0, 0)
-					setPageFadeAlpha(oldPage, 0, 0)
-				end
-			end)
+			task.delay(outDur + 0.02, revealNewTab)
 		end
 	end
 
@@ -3644,7 +3780,8 @@ function Window:SetVisible(visible)
 
 	if visible then
 		root.Visible = true
-		fadeContainer(root, 0, 0.25, function()
+		setContainerAlphaInstant(root, 1)
+		fadeContainer(root, 0, 0.26, function()
 			if self._visGen == gen and self._visible and self._current then
 				self._current._updateCanvas()
 			end
@@ -3657,7 +3794,7 @@ function Window:SetVisible(visible)
 		end)
 	else
 		self:_hideTooltip()
-		fadeContainer(root, 1, 0.24, function()
+		fadeContainer(root, 1, 0.25, function()
 			if self._visGen == gen and not self._visible then
 				root.Visible = false
 			end
@@ -3665,6 +3802,7 @@ function Window:SetVisible(visible)
 
 		if self._showOpener then
 			opener.Visible = true
+			setContainerAlphaInstant(opener, 1)
 			fadeContainer(opener, 0, 0.22)
 		end
 	end
@@ -3692,6 +3830,7 @@ function Window:_animateGreenButton(appear, onDone)
 
 	if appear then
 		greenBtn.Visible = true
+		greenBtn.Active = true
 		greenBtn.Position = UDim2.new(1, -48, 0.5, 0)
 		greenBtn.BackgroundTransparency = 1
 		greenScale.Scale = 0.01
@@ -3991,7 +4130,7 @@ function Library:CreateWindow(config)
 		Size = UDim2.new(1, 0, 0, TOPBAR_HEIGHT),
 		BackgroundTransparency = 1,
 		Active = true,
-		ZIndex = 4,
+		ZIndex = 6,
 		Parent = main,
 	}, { topDivider })
 
@@ -4106,7 +4245,8 @@ function Library:CreateWindow(config)
 	bindTheme(topClearBtn, "TextColor3", "SubText")
 
 	-- Window controls: Red = Close, Yellow = Minimize, Green = Restore
-	local function circleButton(name, xOffset, fillColor)
+	-- Generous hit-target padding around each 13x13 circle so clicks register reliably on mouse & touch
+	local function circleButton(name, xOffset, fillColor, onClick)
 		local btnScale = create("UIScale", { Scale = 1 })
 		local btnStroke = create("UIStroke", {
 			Color = Color3.fromRGB(0, 0, 0),
@@ -4114,40 +4254,83 @@ function Library:CreateWindow(config)
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		})
-		local btn = create("TextButton", {
-			Name = name,
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, xOffset, 0.5, 0),
+		local visual = create("Frame", {
+			Name = "Visual",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, 0),
 			Size = UDim2.fromOffset(13, 13),
 			BackgroundColor3 = fillColor,
 			BackgroundTransparency = 0.1,
-			Text = "",
-			AutoButtonColor = false,
-			Parent = topBar,
 		}, { pill(), btnScale, btnStroke })
 
-		btn.InputBegan:Connect(function(input)
+		local hitBtn = create("TextButton", {
+			Name = name,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, xOffset + 5, 0.5, 0),
+			Size = UDim2.fromOffset(23, 28),
+			BackgroundTransparency = 1,
+			Text = "",
+			Active = true,
+			AutoButtonColor = false,
+			ZIndex = 10,
+			Parent = topBar,
+		}, { visual })
+
+		local function trigger()
+			if hitBtn.Visible and onClick then
+				onClick()
+			end
+		end
+
+		hitBtn.InputBegan:Connect(function(input)
 			if input.UserInputType == MouseMovement then
 				tween(btnScale, 0.1, { Scale = 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-				tween(btn, 0.08, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+				tween(visual, 0.08, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
 			elseif isPress(input) then
 				tween(btnScale, 0.07, { Scale = 0.84 }, Enum.EasingStyle.Quad)
+				trigger()
 			end
 		end)
-		btn.InputEnded:Connect(function(input)
+		hitBtn.InputEnded:Connect(function(input)
 			if input.UserInputType == MouseMovement or isPress(input) then
 				tween(btnScale, 0.12, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-				tween(btn, 0.1, { BackgroundTransparency = 0.1 }, Enum.EasingStyle.Quad)
+				tween(visual, 0.1, { BackgroundTransparency = 0.1 }, Enum.EasingStyle.Quad)
 			end
 		end)
 
-		return btn, btnScale, btnStroke
+		return hitBtn, btnScale, btnStroke
 	end
 
-	local redCloseButton = circleButton("Close", -14, Color3.fromRGB(255, 95, 86))
-	local yellowMinimizeButton = circleButton("Minimize", -34, Color3.fromRGB(255, 189, 46))
+	local windowRef
+	local redCloseButton = circleButton("Close", -14, Color3.fromRGB(255, 95, 86), function()
+		if windowRef then
+			windowRef:SetVisible(false)
+		end
+	end)
+	local yellowMinimizeButton = circleButton("Minimize", -34, Color3.fromRGB(255, 189, 46), function()
+		if windowRef then
+			windowRef:SetMinimized(true)
+		end
+	end)
 	local greenMaximizeButton, greenMaximizeScale, greenMaximizeStroke =
-		circleButton("Maximize", -54, Color3.fromRGB(39, 201, 63))
+		circleButton("Maximize", -54, Color3.fromRGB(39, 201, 63), function()
+			if not windowRef then
+				return
+			end
+			if windowRef._minimized then
+				windowRef:SetMinimized(false, true)
+				windowRef:_animateGreenButton(false)
+			else
+				greenMaximizeScale.Scale = 0.65
+				tween(greenMaximizeScale, 0.22, { Scale = 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				task.delay(0.14, function()
+					if greenMaximizeScale and greenMaximizeScale.Parent then
+						tween(greenMaximizeScale, 0.14, { Scale = 1 }, Enum.EasingStyle.Quad)
+					end
+				end)
+				windowRef:ToggleSidebar()
+			end
+		end)
 	greenMaximizeButton.Visible = false
 	greenMaximizeScale.Scale = 0.01
 
@@ -4597,6 +4780,7 @@ function Library:CreateWindow(config)
 		_visGen = 0,
 		_globalSearchToken = 0,
 	}, Window)
+	windowRef = window
 
 	table.insert(activeWindows, window)
 
@@ -4743,10 +4927,20 @@ function Library:CreateWindow(config)
 	applyLayout()
 	window:_track(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout))
 
-	-- Window dragging
+	-- Window dragging (only when not pressing one of the top-right control buttons)
 	topBar.InputBegan:Connect(function(input)
 		if not isPress(input) then
 			return
+		end
+		local pos2 = input.Position
+		for _, ctrlBtn in ipairs({ redCloseButton, yellowMinimizeButton, greenMaximizeButton }) do
+			if ctrlBtn.Visible then
+				local bPos = ctrlBtn.AbsolutePosition
+				local bSize = ctrlBtn.AbsoluteSize
+				if pos2.X >= bPos.X and pos2.X <= bPos.X + bSize.X and pos2.Y >= bPos.Y and pos2.Y <= bPos.Y + bSize.Y then
+					return
+				end
+			end
 		end
 		local origin = input.Position
 		local start = root.Position
@@ -4791,31 +4985,6 @@ function Library:CreateWindow(config)
 			return
 		end
 		window:SetVisible(true)
-	end)
-
-	-- Circle button actions
-	redCloseButton.Activated:Connect(function()
-		window:SetVisible(false)
-	end)
-
-	yellowMinimizeButton.Activated:Connect(function()
-		window:SetMinimized(true)
-	end)
-
-	greenMaximizeButton.Activated:Connect(function()
-		if window._minimized then
-			window:SetMinimized(false, true)
-			window:_animateGreenButton(false)
-		else
-			greenMaximizeScale.Scale = 0.65
-			tween(greenMaximizeScale, 0.22, { Scale = 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			task.delay(0.14, function()
-				if greenMaximizeScale and greenMaximizeScale.Parent then
-					tween(greenMaximizeScale, 0.14, { Scale = 1 }, Enum.EasingStyle.Quad)
-				end
-			end)
-			window:ToggleSidebar()
-		end
 	end)
 
 	if toggleKey then
