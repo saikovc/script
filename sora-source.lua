@@ -1,7 +1,3 @@
---[[
-	Sora Library v1.2.3
-	A sleek glass-style UI library for Roblox. Works with mouse and touch.
-]]
 print("loaded 1.2.3")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -383,10 +379,6 @@ local activeWindows = {}
 local notificationCount = 0
 local themedObjects = {}
 
-----------------------------------------------------------------------
--- Helpers & Theme Binding
-----------------------------------------------------------------------
-
 local function create(className, properties, children)
 	local instance = Instance.new(className)
 	if instance:IsA("GuiObject") then
@@ -423,7 +415,6 @@ local function tween(instance, duration, goal, style, direction)
 	return animation
 end
 
--- Delayed smooth trailing shadow (matches Listenr's smooth lag feel)
 local function attachSmoothShadow(target, spread, offsetY, baseTransparency, lagDuration)
 	if not target or not target.Parent then
 		return nil
@@ -611,7 +602,7 @@ local function safeCall(callback, ...)
 	task.spawn(function(...)
 		local ok, message = pcall(callback, ...)
 		if not ok then
-			warn("[SoraLibrary] Callback error: " .. tostring(message))
+			warn("[SolUI] Callback error: " .. tostring(message))
 		end
 	end, ...)
 end
@@ -807,10 +798,6 @@ local function fadeContainer(container, targetAlpha, duration, onComplete)
 	end
 end
 
-----------------------------------------------------------------------
--- Dragging
-----------------------------------------------------------------------
-
 local activeDrags = {}
 
 local function stopDrag(drag)
@@ -862,10 +849,6 @@ UserInputService.InputEnded:Connect(function(input)
 		end
 	end
 end)
-
-----------------------------------------------------------------------
--- Border Glow Hover / Press Feedback
-----------------------------------------------------------------------
 
 local function attachGlow(sources, card, stroke, onState)
 	local hovered = {}
@@ -935,10 +918,6 @@ local function attachGlow(sources, card, stroke, onState)
 	return isHovering
 end
 
-----------------------------------------------------------------------
--- Small drawn glyphs
-----------------------------------------------------------------------
-
 local function drawChevron(parent, rotation, colorKey)
 	local holder = create("Frame", {
 		Name = "Chevron",
@@ -994,10 +973,6 @@ local function drawSideArrow(parent, pointingLeft, colorKey)
 
 	return holder, topBar, botBar
 end
-
-----------------------------------------------------------------------
--- Element building blocks & Inline Tooltips
-----------------------------------------------------------------------
 
 local function attachTooltip(parent, ownerWindow, tooltipText, xOffset, yOffset)
 	if not tooltipText or tostring(tooltipText) == "" or not ownerWindow then
@@ -1200,10 +1175,6 @@ local function setFlag(config, value)
 		Library.Flags[config.Flag] = value
 	end
 end
-
-----------------------------------------------------------------------
--- Tab
-----------------------------------------------------------------------
 
 local Tab = {}
 Tab.__index = Tab
@@ -1518,7 +1489,7 @@ function Tab:AddDestroyButton(first, second)
 		config.Name = "Destroy UI"
 	end
 	if config.Description == nil then
-		config.Description = "Completely removes Sora Library and all UI elements"
+		config.Description = "Completely removes SolUI and all UI elements"
 	end
 
 	local btnName = nameOf(config, "Destroy UI")
@@ -2511,10 +2482,6 @@ function Tab:AddKeybind(first, second)
 	return finished
 end
 
-----------------------------------------------------------------------
--- Notifications (Layered Glint Stack + Smooth Migration & Bounce)
-----------------------------------------------------------------------
-
 local function buildNotificationCard(parentHolder, config, onToggleExpand)
 	local wrapper = create("Frame", {
 		Name = "Notification",
@@ -2896,7 +2863,6 @@ local function createNotificationController(window, first, second)
 
 		currentItem = item
 
-		-- Fade in then bounce appear gently into place
 		tween(item.Card, 0.18, { BackgroundTransparency = 0.08 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		tween(item.Card, 0.34, { Position = UDim2.new(0.5, 0, 0, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		if item.Scale then
@@ -2998,10 +2964,6 @@ function Library:Notify(first, second)
 	return { Dismiss = function() end }
 end
 
-----------------------------------------------------------------------
--- Theme & Unload API
-----------------------------------------------------------------------
-
 function Library:SetTheme(themeOrName)
 	local chosen
 	if typeof(themeOrName) == "table" then
@@ -3047,10 +3009,6 @@ function Library:DestroyAll()
 	end
 	table.clear(activeWindows)
 end
-
-----------------------------------------------------------------------
--- Window
-----------------------------------------------------------------------
 
 local Window = {}
 Window.__index = Window
@@ -3655,9 +3613,6 @@ function Window:SelectTab(target, instant)
 			previous._page.Visible = false
 		end
 	else
-		-- Sequential non-overlapping transition:
-		-- 1) Old tab slides & fades out smoothly
-		-- 2) Once hidden, new tab slides in & fades in smoothly (never layered together)
 		local dir = tab._index > previous._index and 1 or -1
 		local slideOffset = dir * 26
 		local outDur = 0.22
@@ -3828,88 +3783,16 @@ function Window:_animateGreenButton(appear, onDone)
 	self._greenAnimGen = (self._greenAnimGen or 0) + 1
 	local gen = self._greenAnimGen
 
-	if appear then
-		greenBtn.Visible = true
-		greenBtn.Active = true
-		greenBtn.Position = UDim2.new(1, -48, 0.5, 0)
-		greenBtn.BackgroundTransparency = 1
-		greenScale.Scale = 0.01
-		if greenStroke then
-			greenStroke.Transparency = 1
-		end
+	greenBtn.Visible = false
+	greenBtn.Active = false
+	greenBtn.BackgroundTransparency = 1
+	if greenStroke then
+		greenStroke.Transparency = 1
+	end
+	greenScale.Scale = 0.01
 
-		tween(greenBtn, 0.2, {
-			Position = UDim2.new(1, -54, 0.5, 0),
-			BackgroundTransparency = 0.1,
-		}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		if greenStroke then
-			tween(greenStroke, 0.16, { Transparency = 0.65 }, Enum.EasingStyle.Quad)
-		end
-
-		local popTween = tween(greenScale, 0.18, { Scale = 1.16 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		if popTween then
-			popTween.Completed:Connect(function()
-				if self._greenAnimGen ~= gen then
-					return
-				end
-				local settleTween = tween(greenScale, 0.12, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-				if settleTween and onDone then
-					settleTween.Completed:Connect(function()
-						if self._greenAnimGen == gen then
-							onDone()
-						end
-					end)
-				elseif onDone then
-					onDone()
-				end
-			end)
-		else
-			greenScale.Scale = 1
-			if onDone then
-				onDone()
-			end
-		end
-	else
-		local finished = false
-		local function completeHide()
-			if finished or self._greenAnimGen ~= gen then
-				return
-			end
-			finished = true
-			greenBtn.Visible = false
-			if onDone then
-				onDone()
-			end
-		end
-
-		local popOut = tween(greenScale, 0.1, { Scale = 1.16 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		tween(greenBtn, 0.2, {
-			Position = UDim2.new(1, -48, 0.5, 0),
-			BackgroundTransparency = 1,
-		}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		if greenStroke then
-			tween(greenStroke, 0.16, { Transparency = 1 }, Enum.EasingStyle.Quad)
-		end
-
-		local function startShrink()
-			if self._greenAnimGen ~= gen then
-				return
-			end
-			local bounceIn = tween(greenScale, 0.18, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-			if bounceIn then
-				bounceIn.Completed:Connect(completeHide)
-				task.delay(0.22, completeHide)
-			else
-				completeHide()
-			end
-		end
-
-		if popOut then
-			popOut.Completed:Connect(startShrink)
-			task.delay(0.14, startShrink)
-		else
-			startShrink()
-		end
+	if onDone then
+		onDone()
 	end
 end
 
@@ -4009,7 +3892,7 @@ function Library:CreateWindow(config)
 	local guiParent = getSafeGuiParent(config.Parent)
 
 	local gui = create("ScreenGui", {
-		Name = "SoraLibrary",
+		Name = "SolUI",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
@@ -4017,7 +3900,6 @@ function Library:CreateWindow(config)
 		Parent = guiParent,
 	})
 
-	-- Floating Tooltip Pill
 	local tooltipScale = create("UIScale", { Scale = 1 })
 	local tooltipStroke = border(1, "Stroke")
 	local tooltipLabel = create("TextLabel", {
@@ -4112,10 +3994,8 @@ function Library:CreateWindow(config)
 	})
 	bindTheme(main, "BackgroundColor3", "Background")
 
-	-- Smooth delayed trailing shadow behind the main window
 	attachSmoothShadow(main, 28, 7, 0.42, 0.18)
 
-	-- Top bar
 	local topDivider = create("Frame", {
 		Name = "Divider",
 		Position = UDim2.new(0, 0, 1, -1),
@@ -4134,7 +4014,7 @@ function Library:CreateWindow(config)
 		Parent = main,
 	}, { topDivider })
 
-	local mainTitleStr = tostring(config.Title or "Sora UI")
+	local mainTitleStr = tostring(config.Title or "SolUI")
 	local subTitleStr = config.SubTitle or config.Subtitle
 	local hasSubTitle = subTitleStr ~= nil and tostring(subTitleStr) ~= ""
 
@@ -4178,7 +4058,6 @@ function Library:CreateWindow(config)
 		bindTheme(subTitleLabel, "TextColor3", "SubText")
 	end
 
-	-- Built-in Global Search
 	local topSearchStroke = border(0.82, "Stroke")
 	local topSearchContainer = create("Frame", {
 		Name = "TopSearch",
@@ -4230,27 +4109,23 @@ function Library:CreateWindow(config)
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -5, 0.5, 0),
 		Size = UDim2.fromOffset(18, 18),
-		BackgroundColor3 = Theme.Surface,
 		BackgroundTransparency = 1,
 		FontFace = Fonts.Bold,
 		Text = "X",
 		TextColor3 = Theme.SubText,
 		TextTransparency = 1,
-		TextSize = 10,
+		TextSize = 11,
 		AutoButtonColor = false,
 		Visible = false,
 		Parent = topSearchContainer,
-	}, { corner(5), border(0.75, "Stroke"), topClearScale })
-	bindTheme(topClearBtn, "BackgroundColor3", "Surface")
+	}, { topClearScale })
 	bindTheme(topClearBtn, "TextColor3", "SubText")
 
-	-- Window controls: Red = Close, Yellow = Minimize, Green = Restore
-	-- Generous hit-target padding around each 13x13 circle so clicks register reliably on mouse & touch
-	local function circleButton(name, xOffset, fillColor, onClick)
+	local function circleButton(name, xOffset, fillColor, onClick, isInvisibleHitbox)
 		local btnScale = create("UIScale", { Scale = 1 })
 		local btnStroke = create("UIStroke", {
 			Color = Color3.fromRGB(0, 0, 0),
-			Transparency = 0.65,
+			Transparency = isInvisibleHitbox and 1 or 0.65,
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		})
@@ -4260,14 +4135,14 @@ function Library:CreateWindow(config)
 			Position = UDim2.new(0.5, 0, 0.5, 0),
 			Size = UDim2.fromOffset(13, 13),
 			BackgroundColor3 = fillColor,
-			BackgroundTransparency = 0.1,
+			BackgroundTransparency = isInvisibleHitbox and 1 or 0.1,
 		}, { pill(), btnScale, btnStroke })
 
 		local hitBtn = create("TextButton", {
 			Name = name,
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, xOffset + 5, 0.5, 0),
-			Size = UDim2.fromOffset(23, 28),
+			Position = UDim2.new(1, xOffset, 0.5, 0),
+			Size = UDim2.fromOffset(20, 28),
 			BackgroundTransparency = 1,
 			Text = "",
 			Active = true,
@@ -4277,7 +4152,7 @@ function Library:CreateWindow(config)
 		}, { visual })
 
 		local function trigger()
-			if hitBtn.Visible and onClick then
+			if hitBtn.Active and onClick then
 				onClick()
 			end
 		end
@@ -4285,7 +4160,9 @@ function Library:CreateWindow(config)
 		hitBtn.InputBegan:Connect(function(input)
 			if input.UserInputType == MouseMovement then
 				tween(btnScale, 0.1, { Scale = 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-				tween(visual, 0.08, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+				if not isInvisibleHitbox then
+					tween(visual, 0.08, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+				end
 			elseif isPress(input) then
 				tween(btnScale, 0.07, { Scale = 0.84 }, Enum.EasingStyle.Quad)
 				trigger()
@@ -4294,7 +4171,9 @@ function Library:CreateWindow(config)
 		hitBtn.InputEnded:Connect(function(input)
 			if input.UserInputType == MouseMovement or isPress(input) then
 				tween(btnScale, 0.12, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-				tween(visual, 0.1, { BackgroundTransparency = 0.1 }, Enum.EasingStyle.Quad)
+				if not isInvisibleHitbox then
+					tween(visual, 0.1, { BackgroundTransparency = 0.1 }, Enum.EasingStyle.Quad)
+				end
 			end
 		end)
 
@@ -4306,12 +4185,12 @@ function Library:CreateWindow(config)
 		if windowRef then
 			windowRef:SetVisible(false)
 		end
-	end)
+	end, false)
 	local yellowMinimizeButton = circleButton("Minimize", -34, Color3.fromRGB(255, 189, 46), function()
 		if windowRef then
 			windowRef:SetMinimized(true)
 		end
-	end)
+	end, false)
 	local greenMaximizeButton, greenMaximizeScale, greenMaximizeStroke =
 		circleButton("Maximize", -54, Color3.fromRGB(39, 201, 63), function()
 			if not windowRef then
@@ -4319,22 +4198,14 @@ function Library:CreateWindow(config)
 			end
 			if windowRef._minimized then
 				windowRef:SetMinimized(false, true)
-				windowRef:_animateGreenButton(false)
 			else
-				greenMaximizeScale.Scale = 0.65
-				tween(greenMaximizeScale, 0.22, { Scale = 1.18 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-				task.delay(0.14, function()
-					if greenMaximizeScale and greenMaximizeScale.Parent then
-						tween(greenMaximizeScale, 0.14, { Scale = 1 }, Enum.EasingStyle.Quad)
-					end
-				end)
 				windowRef:ToggleSidebar()
 			end
-		end)
+		end, true)
 	greenMaximizeButton.Visible = false
+	greenMaximizeButton.Active = false
 	greenMaximizeScale.Scale = 0.01
 
-	-- Sidebar
 	local sidebar = create("Frame", {
 		Name = "Sidebar",
 		Position = UDim2.new(0, 0, 0, TOPBAR_HEIGHT),
@@ -4524,7 +4395,6 @@ function Library:CreateWindow(config)
 		Parent = main,
 	})
 
-	-- Truly centered Empty State overlay
 	local emptyIcon = create("ImageLabel", {
 		Name = "EmptyIcon",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -4563,7 +4433,6 @@ function Library:CreateWindow(config)
 		Parent = pages,
 	}, { emptyIcon, emptyText })
 
-	-- Unload Confirmation Overlay
 	local unloadBackdrop = create("TextButton", {
 		Name = "Backdrop",
 		Size = UDim2.new(1, 0, 1, 0),
@@ -4666,7 +4535,6 @@ function Library:CreateWindow(config)
 		Parent = main,
 	}, { unloadBackdrop, unloadCard })
 
-	-- In-window bottom-center layered notification stack
 	local notificationHolder = create("Frame", {
 		Name = "InWindowNotifications",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -4679,7 +4547,6 @@ function Library:CreateWindow(config)
 		create("UISizeConstraint", { MaxSize = Vector2.new(280, 320) }),
 	})
 
-	-- Outside screen-level layered notification stack
 	local outsideNotificationHolder = create("Frame", {
 		Name = "OutsideNotifications",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -4692,7 +4559,6 @@ function Library:CreateWindow(config)
 		create("UISizeConstraint", { MaxSize = Vector2.new(320, 360) }),
 	})
 
-	-- Floating reopen button
 	local opener = create("TextButton", {
 		Name = "OpenButton",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -4798,7 +4664,6 @@ function Library:CreateWindow(config)
 		window:ToggleSidebar()
 	end)
 
-	-- Animated Search Clear (X) Button
 	local topClearShowing = false
 	local topClearGen = 0
 	local function setTopClearVisible(show)
@@ -4808,28 +4673,19 @@ function Library:CreateWindow(config)
 		topClearShowing = show
 		topClearGen += 1
 		local gen = topClearGen
-		local cStroke = topClearBtn:FindFirstChildOfClass("UIStroke")
 
 		if show then
 			topClearBtn.Visible = true
 			topClearBtn.Rotation = -45
 			topClearScale.Scale = 0.35
-			topClearBtn.BackgroundTransparency = 1
 			topClearBtn.TextTransparency = 1
-			if cStroke then
-				cStroke.Transparency = 1
-				tween(cStroke, 0.16, { Transparency = 0.75 }, Enum.EasingStyle.Quad)
-			end
 			tween(topClearBtn, 0.2, { Rotation = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			tween(topClearScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			tween(topClearBtn, 0.18, { BackgroundTransparency = 0.88, TextTransparency = 0 }, Enum.EasingStyle.Quad)
+			tween(topClearBtn, 0.18, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
 		else
-			if cStroke then
-				tween(cStroke, 0.12, { Transparency = 1 }, Enum.EasingStyle.Quad)
-			end
 			tween(topClearBtn, 0.14, { Rotation = 45 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			tween(topClearScale, 0.14, { Scale = 0.35 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			local anim = tween(topClearBtn, 0.14, { BackgroundTransparency = 1, TextTransparency = 1 }, Enum.EasingStyle.Quad)
+			local anim = tween(topClearBtn, 0.14, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
 			if anim then
 				anim.Completed:Connect(function()
 					if not topClearShowing and topClearGen == gen and topClearBtn and topClearBtn.Parent then
@@ -4847,7 +4703,7 @@ function Library:CreateWindow(config)
 	topClearBtn.InputBegan:Connect(function(input)
 		if input.UserInputType == MouseMovement then
 			tween(topClearScale, 0.1, { Scale = 1.15 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			tween(topClearBtn, 0.1, { TextColor3 = Theme.Text, BackgroundTransparency = 0.78 }, Enum.EasingStyle.Quad)
+			tween(topClearBtn, 0.1, { TextColor3 = Theme.Text }, Enum.EasingStyle.Quad)
 		elseif isPress(input) then
 			tween(topClearScale, 0.08, { Scale = 0.78 }, Enum.EasingStyle.Quad)
 			tween(topClearBtn, 0.08, { Rotation = 90 }, Enum.EasingStyle.Quad)
@@ -4857,7 +4713,7 @@ function Library:CreateWindow(config)
 	topClearBtn.InputEnded:Connect(function(input)
 		if input.UserInputType == MouseMovement or isPress(input) then
 			tween(topClearScale, 0.12, { Scale = topClearShowing and 1 or 0.35 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			tween(topClearBtn, 0.12, { TextColor3 = Theme.SubText, BackgroundTransparency = 0.88, Rotation = 0 }, Enum.EasingStyle.Quad)
+			tween(topClearBtn, 0.12, { TextColor3 = Theme.SubText, Rotation = 0 }, Enum.EasingStyle.Quad)
 		end
 	end)
 
@@ -4884,7 +4740,6 @@ function Library:CreateWindow(config)
 		syncTopSearch()
 	end)
 
-	-- Responsive sizing
 	local currentSize = wantedSize
 
 	local function clampOffset(x, y)
@@ -4927,14 +4782,13 @@ function Library:CreateWindow(config)
 	applyLayout()
 	window:_track(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout))
 
-	-- Window dragging (only when not pressing one of the top-right control buttons)
 	topBar.InputBegan:Connect(function(input)
 		if not isPress(input) then
 			return
 		end
 		local pos2 = input.Position
 		for _, ctrlBtn in ipairs({ redCloseButton, yellowMinimizeButton, greenMaximizeButton }) do
-			if ctrlBtn.Visible then
+			if ctrlBtn.Visible and ctrlBtn.Active then
 				local bPos = ctrlBtn.AbsolutePosition
 				local bSize = ctrlBtn.AbsoluteSize
 				if pos2.X >= bPos.X and pos2.X <= bPos.X + bSize.X and pos2.Y >= bPos.Y and pos2.Y <= bPos.Y + bSize.Y then
@@ -4950,7 +4804,6 @@ function Library:CreateWindow(config)
 		end)
 	end)
 
-	-- Open button dragging and tapping
 	local openerMoved = false
 	opener.InputBegan:Connect(function(input)
 		if not isPress(input) then
@@ -4998,7 +4851,6 @@ function Library:CreateWindow(config)
 	return window
 end
 
--- window:AddButton(...) and friends add to the most recently created tab.
 for name, method in pairs(Tab) do
 	if typeof(method) == "function" and string.sub(name, 1, 3) == "Add" then
 		Window[name] = function(self, ...)
