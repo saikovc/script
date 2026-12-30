@@ -1,9 +1,8 @@
 --[[
-	Sora Library v1.2.2
-	A sleek glass-style UI library for Roblox.
-    claude+gemini
+	Sora Library v1.2.1
+	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.2.2")
+print("loaded 1.2.1")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -3631,6 +3630,257 @@ function Window:ToggleSidebar()
 	self:SetSidebarOpen(not self._sidebarOpen)
 end
 
+function Window:_playTeardropMorph(toOpener, onComplete)
+	local gui = self._gui
+	local root = self._root
+	local opener = self._opener
+	if not gui or not gui.Parent or not root or not opener or not self._showOpener then
+		if onComplete then
+			onComplete()
+		end
+		return
+	end
+
+	self._morphGen = (self._morphGen or 0) + 1
+	local gen = self._morphGen
+
+	if self._activeMorph and self._activeMorph.Parent then
+		self._activeMorph:Destroy()
+		self._activeMorph = nil
+	end
+
+	-- Ensure opener has up-to-date layout bounds
+	local wasOpenerVisible = opener.Visible
+	local wasOpenerTrans = opener.BackgroundTransparency
+	if toOpener then
+		opener.Visible = false
+		opener.BackgroundTransparency = 1
+	end
+
+	local rootAbsPos = root.AbsolutePosition
+	local rootAbsSize = root.AbsoluteSize
+	if self._minimized then
+		rootAbsSize = Vector2.new(rootAbsSize.X, TOPBAR_HEIGHT)
+	end
+
+	-- Compute opener target position in screen coords
+	local openerSize = opener.AbsoluteSize
+	if openerSize.X < 4 or openerSize.Y < 4 then
+		openerSize = Vector2.new(44, 44)
+	end
+
+	local openerAbsPos = opener.AbsolutePosition
+	if openerAbsPos.X <= 0 and openerAbsPos.Y <= 0 and not wasOpenerVisible then
+		local guiSize = gui.AbsoluteSize
+		local xOff = opener.Position.X.Scale * guiSize.X + opener.Position.X.Offset
+		local yOff = opener.Position.Y.Scale * guiSize.Y + opener.Position.Y.Offset - opener.AnchorPoint.Y * openerSize.Y
+		openerAbsPos = Vector2.new(xOff, yOff)
+	end
+
+	local guiAbsPos = gui.AbsolutePosition
+	local winTopLeft = rootAbsPos - guiAbsPos
+	local winCenter = winTopLeft + rootAbsSize * 0.5
+	local btnTopLeft = openerAbsPos - guiAbsPos
+	local btnCenter = btnTopLeft + openerSize * 0.5
+
+	local startPos = toOpener and winCenter or btnCenter
+	local startSize = toOpener and rootAbsSize or openerSize
+	local endPos = toOpener and btnCenter or winCenter
+	local endSize = toOpener and openerSize or rootAbsSize
+
+	local startCorner = toOpener and 12 or 11
+	local endCorner = toOpener and 11 or 12
+
+	-- Teardrop / droplet elongation along travel direction
+	local delta = endPos - startPos
+	local dist = delta.Magnitude
+	local angleDeg = dist > 1 and math.deg(math.atan2(delta.Y, delta.X)) or 0
+	local tearStretch = math.clamp(dist * 0.14, 10, 44)
+
+	local morphCorner = create("UICorner", {
+		CornerRadius = UDim.new(0, startCorner),
+	})
+	local morphStroke = border(0.65, "Stroke")
+	local morphGrad = create("UIGradient", {
+		Rotation = 55,
+		Color = ColorSequence.new(
+			Theme.GradStart or Color3.fromRGB(255, 255, 255),
+			Theme.GradEnd or Color3.fromRGB(176, 178, 188)
+		),
+	})
+	bindTheme(morphGrad, "ThemeGradient", "GradStart")
+
+	local morphShell = create("Frame", {
+		Name = "TeardropMorph",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(startPos.X, startPos.Y),
+		Size = UDim2.fromOffset(startSize.X, startSize.Y),
+		BackgroundColor3 = Theme.Background,
+		BackgroundTransparency = toOpener and 0.16 or 0.18,
+		ZIndex = 65,
+		Parent = gui,
+	}, { morphCorner, morphStroke, morphGrad })
+	bindTheme(morphShell, "BackgroundColor3", "Background")
+
+	-- Optional trailing droplet tail for teardrop feel
+	local tailCorner = create("UICorner", {
+		CornerRadius = UDim.new(1, 0),
+	})
+	local tailDrop = create("Frame", {
+		Name = "TeardropTail",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(startPos.X, startPos.Y),
+		Size = UDim2.fromOffset(math.min(startSize.X, startSize.Y) * 0.65, math.min(startSize.X, startSize.Y) * 0.45),
+		Rotation = angleDeg,
+		BackgroundColor3 = Theme.Accent,
+		BackgroundTransparency = 0.55,
+		ZIndex = 64,
+		Parent = gui,
+	}, { tailCorner })
+	bindTheme(tailDrop, "BackgroundColor3", "Accent")
+
+	self._activeMorph = morphShell
+
+	local dur = self._morphDuration or 0.36
+	local midPos = startPos:Lerp(endPos, 0.52)
+	local midW = math.max(startSize.X:Lerp and 44 or (startSize.X + (endSize.X - startSize.X) * 0.55), 36)
+	local midH = math.max(startSize.Y + (endSize.Y - startSize.Y) * 0.55, 36)
+
+	if toOpener then
+		-- Phase 1: Pull & elongate into a teardrop toward the toggle button
+		local elongSize = Vector2.new(
+			math.clamp(midW + tearStretch * 0.45, 36, math.max(startSize.X, 64)),
+			math.clamp(midH * 0.86, 32, math.max(startSize.Y, 64))
+		)
+		tween(morphShell, dur * 0.48, {
+			Position = UDim2.fromOffset(midPos.X, midPos.Y),
+			Size = UDim2.fromOffset(elongSize.X, elongSize.Y),
+			BackgroundTransparency = 0.14,
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+		tween(morphCorner, dur * 0.55, {
+			CornerRadius = UDim.new(0, math.max(endCorner + 6, 16)),
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+		tween(tailDrop, dur * 0.45, {
+			Position = UDim2.fromOffset(startPos:Lerp(endPos, 0.32).X, startPos:Lerp(endPos, 0.32).Y),
+			Size = UDim2.fromOffset(math.clamp(tearStretch * 1.4, 18, 68), 18),
+			BackgroundTransparency = 0.45,
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+		task.delay(dur * 0.42, function()
+			if self._morphGen ~= gen or not morphShell.Parent then
+				return
+			end
+			-- Phase 2: Snap/settle smoothly into toggle button shape & position
+			local t2 = tween(morphShell, dur * 0.58, {
+				Position = UDim2.fromOffset(endPos.X, endPos.Y),
+				Size = UDim2.fromOffset(endSize.X, endSize.Y),
+				BackgroundTransparency = wasOpenerTrans >= 1 and 0.14 or wasOpenerTrans,
+			}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			tween(morphCorner, dur * 0.55, {
+				CornerRadius = UDim.new(0, endCorner),
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			tween(tailDrop, dur * 0.45, {
+				Position = UDim2.fromOffset(endPos.X, endPos.Y),
+				Size = UDim2.fromOffset(10, 10),
+				BackgroundTransparency = 1,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+
+			local function finishMorph()
+				if self._morphGen ~= gen then
+					return
+				end
+				opener.Visible = true
+				fadeContainer(opener, 0, 0.12)
+				if tailDrop and tailDrop.Parent then
+					tailDrop:Destroy()
+				end
+				if morphShell and morphShell.Parent then
+					morphShell:Destroy()
+				end
+				if self._activeMorph == morphShell then
+					self._activeMorph = nil
+				end
+				if onComplete then
+					onComplete()
+				end
+			end
+
+			if t2 then
+				t2.Completed:Connect(finishMorph)
+				task.delay(dur * 0.65, finishMorph)
+			else
+				finishMorph()
+			end
+		end)
+	else
+		-- Expanding from toggle button into window like a releasing teardrop
+		local elongSize = Vector2.new(
+			math.clamp(midW + tearStretch * 0.35, 44, math.max(endSize.X, 80)),
+			math.clamp(midH * 0.9, 44, math.max(endSize.Y, 80))
+		)
+		tween(morphShell, dur * 0.45, {
+			Position = UDim2.fromOffset(midPos.X, midPos.Y),
+			Size = UDim2.fromOffset(elongSize.X, elongSize.Y),
+			BackgroundTransparency = 0.14,
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		tween(morphCorner, dur * 0.5, {
+			CornerRadius = UDim.new(0, 16),
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+		tween(tailDrop, dur * 0.4, {
+			Position = UDim2.fromOffset(startPos.X, startPos.Y),
+			Size = UDim2.fromOffset(math.clamp(tearStretch * 1.2, 16, 56), 16),
+			BackgroundTransparency = 0.5,
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+		task.delay(dur * 0.38, function()
+			if self._morphGen ~= gen or not morphShell.Parent then
+				return
+			end
+			local t2 = tween(morphShell, dur * 0.62, {
+				Position = UDim2.fromOffset(endPos.X, endPos.Y),
+				Size = UDim2.fromOffset(endSize.X, endSize.Y),
+				BackgroundTransparency = 0.65,
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			tween(morphCorner, dur * 0.55, {
+				CornerRadius = UDim.new(0, endCorner),
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			tween(morphStroke, dur * 0.5, { Transparency = 1 }, Enum.EasingStyle.Quad)
+			tween(tailDrop, dur * 0.4, {
+				Position = UDim2.fromOffset(endPos.X, endPos.Y),
+				Size = UDim2.fromOffset(8, 8),
+				BackgroundTransparency = 1,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+
+			local function finishExpand()
+				if self._morphGen ~= gen then
+					return
+				end
+				if tailDrop and tailDrop.Parent then
+					tailDrop:Destroy()
+				end
+				if morphShell and morphShell.Parent then
+					morphShell:Destroy()
+				end
+				if self._activeMorph == morphShell then
+					self._activeMorph = nil
+				end
+				if onComplete then
+					onComplete()
+				end
+			end
+
+			if t2 then
+				t2.Completed:Connect(finishExpand)
+				task.delay(dur * 0.7, finishExpand)
+			else
+				finishExpand()
+			end
+		end)
+	end
+end
+
 function Window:SetVisible(visible)
 	visible = visible and true or false
 	if self._visible == visible then
@@ -3642,31 +3892,62 @@ function Window:SetVisible(visible)
 
 	local root = self._root
 	local opener = self._opener
+	local useTeardrop = self._teardropAnimation ~= false and self._showOpener
 
 	if visible then
 		root.Visible = true
-		fadeContainer(root, 0, 0.25, function()
-			if self._visGen == gen and self._visible and self._current then
-				self._current._updateCanvas()
-			end
-		end)
-
-		fadeContainer(opener, 1, 0.16, function()
-			if self._visGen == gen and self._visible then
-				opener.Visible = false
-			end
-		end)
+		fadeContainer(root, 1, 0)
+		if useTeardrop then
+			fadeContainer(opener, 1, 0.12, function()
+				if self._visGen == gen and self._visible then
+					opener.Visible = false
+				end
+			end)
+			self:_playTeardropMorph(false, function()
+				if self._visGen == gen and self._visible then
+					fadeContainer(root, 0, 0.22, function()
+						if self._visGen == gen and self._visible and self._current then
+							self._current._updateCanvas()
+						end
+					end)
+				end
+			end)
+		else
+			fadeContainer(root, 0, 0.25, function()
+				if self._visGen == gen and self._visible and self._current then
+					self._current._updateCanvas()
+				end
+			end)
+			fadeContainer(opener, 1, 0.16, function()
+				if self._visGen == gen and self._visible then
+					opener.Visible = false
+				end
+			end)
+		end
 	else
 		self:_hideTooltip()
-		fadeContainer(root, 1, 0.24, function()
-			if self._visGen == gen and not self._visible then
-				root.Visible = false
+		if useTeardrop then
+			fadeContainer(root, 1, 0.18, function()
+				if self._visGen == gen and not self._visible then
+					root.Visible = false
+				end
+			end)
+			self:_playTeardropMorph(true, function()
+				if self._visGen == gen and not self._visible and self._showOpener then
+					opener.Visible = true
+					fadeContainer(opener, 0, 0.12)
+				end
+			end)
+		else
+			fadeContainer(root, 1, 0.24, function()
+				if self._visGen == gen and not self._visible then
+					root.Visible = false
+				end
+			end)
+			if self._showOpener then
+				opener.Visible = true
+				fadeContainer(opener, 0, 0.22)
 			end
-		end)
-
-		if self._showOpener then
-			opener.Visible = true
-			fadeContainer(opener, 0, 0.22)
 		end
 	end
 
@@ -4542,6 +4823,12 @@ function Library:CreateWindow(config)
 		showOpener = true
 	end
 
+	local teardropAnimation = config.TeardropAnimation
+	if teardropAnimation == nil then
+		teardropAnimation = true
+	end
+	local morphDuration = tonumber(config.MorphDuration) or 0.36
+
 	local window = setmetatable({
 		Flags = Library.Flags,
 		_gui = gui,
@@ -4572,6 +4859,10 @@ function Library:CreateWindow(config)
 		_tooltipOwner = nil,
 		_opener = opener,
 		_showOpener = showOpener,
+		_teardropAnimation = teardropAnimation,
+		_morphDuration = morphDuration,
+		_morphGen = 0,
+		_activeMorph = nil,
 		_topDivider = topDivider,
 		_sidebarDivider = sidebarDivider,
 		_maximizeButton = greenMaximizeButton,
