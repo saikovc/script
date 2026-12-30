@@ -1,8 +1,8 @@
 --[[
-	Sora Library v1.2.2
+	Sora Library 2.0
 	A sleek glass-style UI library for Roblox. Works with mouse and touch.
 ]]
-print("loaded 1.2.2")
+print("loaded 2.0")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
