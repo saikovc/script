@@ -1,7 +1,11 @@
---[[
-	Sora Library v1.2.1
-	A sleek glass-style UI library for Roblox. Works with mouse and touch.
-]]
+local s, r = pcall(function()
+   loadstring(game:HttpGet("https://raw.githubusercontent.com/saikovc/script/refs/heads/main/sora-source.lua"))()
+end
+
+if s then
+   return
+else
+print("fail to load newest ver: " .. r)
 print("loaded 1.2.1")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -4695,3 +4699,5 @@ for name, method in pairs(Tab) do
 end
 
 return Library
+
+end
