@@ -3397,6 +3397,36 @@ local TAB_FADE_IN = 0.24
 local TAB_SLIDE = 28
 
 local pageFades = setmetatable({}, { __mode = "k" })
+local pageTweens = setmetatable({}, { __mode = "k" })
+
+local function cancelPageTweens(page)
+	for _, animation in ipairs(pageTweens[page] or {}) do
+		animation:Cancel()
+	end
+	pageTweens[page] = nil
+end
+
+-- Puts a page back to its real look. Tweens are cancelled first: on a laggy frame a
+-- late tween step could otherwise overwrite the restore and leave text invisible.
+local function settlePage(page)
+	cancelPageTweens(page)
+	for _, entry in ipairs(pageFades[page] or {}) do
+		entry[1][entry[2]] = entry[3]
+	end
+	pageFades[page] = nil
+end
+
+local function fadePage(page, entries, show, duration)
+	cancelPageTweens(page)
+	local animations = {}
+	for _, entry in ipairs(entries) do
+		local animation = tween(entry[1], duration, { [entry[2]] = show and entry[3] or 1 }, Enum.EasingStyle.Quad)
+		if animation then
+			table.insert(animations, animation)
+		end
+	end
+	pageTweens[page] = animations
+end
 
 -- Real transparency values are captured per transition, so hover, toggle and
 -- dropdown states are never overwritten by stale ones.
@@ -3462,6 +3492,10 @@ function Window:SelectTab(target, instant)
 		return
 	end
 
+	if os.clock() - (self._windowFadedAt or 0) < 0.35 then
+		instant = true
+	end
+
 	local previous = self._current
 	self._current = tab
 	self:_hideTooltip()
@@ -3516,10 +3550,7 @@ function Window:SelectTab(target, instant)
 		if shown then
 			shown._page.Visible = false
 			shown._page.Position = UDim2.fromOffset(0, 0)
-			for _, entry in ipairs(pageFades[shown._page] or {}) do
-				entry[1][entry[2]] = entry[3]
-			end
-			pageFades[shown._page] = nil
+			settlePage(shown._page)
 		end
 
 		if searchText ~= "" and self._topSearchBox.Text == searchText then
@@ -3541,6 +3572,7 @@ function Window:SelectTab(target, instant)
 			return
 		end
 
+		settlePage(page)
 		local entries = pageEntries(page)
 		for _, entry in ipairs(entries) do
 			entry[1][entry[2]] = 1
@@ -3551,14 +3583,12 @@ function Window:SelectTab(target, instant)
 		tab._updateCanvas()
 
 		tween(page, TAB_FADE_IN, { Position = UDim2.fromOffset(0, 0) })
-		for _, entry in ipairs(entries) do
-			tween(entry[1], TAB_FADE_IN, { [entry[2]] = entry[3] }, Enum.EasingStyle.Quad)
-		end
+		fadePage(page, entries, true, TAB_FADE_IN)
 		fadeEmptyState(self, true, TAB_FADE_IN)
 
 		task.delay(TAB_FADE_IN + 0.02, function()
 			if self._tabSwitchGen == gen then
-				pageFades[page] = nil
+				settlePage(page)
 				self._switching = false
 			end
 		end)
@@ -3570,9 +3600,7 @@ function Window:SelectTab(target, instant)
 	end
 	self._switching = true
 
-	for _, entry in ipairs(pageEntries(shown._page)) do
-		tween(entry[1], TAB_FADE_OUT, { [entry[2]] = 1 }, Enum.EasingStyle.Quad)
-	end
+	fadePage(shown._page, pageEntries(shown._page), false, TAB_FADE_OUT)
 	fadeEmptyState(self, false, TAB_FADE_OUT)
 	task.delay(TAB_FADE_OUT + 0.02, showNewPage)
 end
@@ -3586,11 +3614,7 @@ function Window:_finishTabSwitch()
 	self._tabSwitchGen += 1
 	for _, tab in ipairs(self._tabs) do
 		local page = tab._page
-		for _, entry in ipairs(pageFades[page] or {}) do
-			tween(entry[1], 0, { [entry[2]] = entry[3] })
-			entry[1][entry[2]] = entry[3]
-		end
-		pageFades[page] = nil
+		settlePage(page)
 		page.Position = UDim2.fromOffset(0, 0)
 		page.Visible = tab == self._current
 	end
@@ -3668,6 +3692,7 @@ function Window:SetVisible(visible)
 		return
 	end
 	self:_finishTabSwitch()
+	self._windowFadedAt = os.clock()
 	self._visible = visible
 	self._visGen = (self._visGen or 0) + 1
 	local gen = self._visGen
