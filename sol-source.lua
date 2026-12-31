@@ -1,5 +1,5 @@
 --[[
-	Sora Library v1.2.2
+	Sol UI v1.2.2
 	A sleek glass-style UI library for Roblox.
     claude+gemini
 ]]
@@ -612,7 +612,7 @@ local function safeCall(callback, ...)
 	task.spawn(function(...)
 		local ok, message = pcall(callback, ...)
 		if not ok then
-			warn("[SoraLibrary] Callback error: " .. tostring(message))
+			warn("[Sol UI] Callback error: " .. tostring(message))
 		end
 	end, ...)
 end
@@ -1454,7 +1454,7 @@ function Tab:AddDestroyButton(first, second)
 		config.Name = "Destroy UI"
 	end
 	if config.Description == nil then
-		config.Description = "Completely removes Sora Library and all UI elements"
+		config.Description = "Completely removes Sol UI and all UI elements"
 	end
 
 	local btnName = nameOf(config, "Destroy UI")
@@ -1906,7 +1906,7 @@ function Tab:AddDropdown(first, second)
 				AutoButtonColor = false,
 				LayoutOrder = index,
 				Parent = list,
-			}, { corner(6), border(0.85, "Stroke") })
+			}, { corner(6) })
 			bindTheme(button, "BackgroundColor3", "Surface")
 
 			local label = create("TextLabel", {
@@ -2649,6 +2649,7 @@ local function layoutStackInHolder(holder, items, expanded, animate)
 			holder.Size = UDim2.new(holder.Size.X.Scale, holder.Size.X.Offset, 0, totalH)
 		end
 	else
+		-- Layered glint stack: newest at front; older peek slightly underneath like the reference image
 		local maxPeeks = 2
 		local peekStep = 6
 		local visiblePeeks = math.min(total - 1, maxPeeks)
@@ -2656,7 +2657,7 @@ local function layoutStackInHolder(holder, items, expanded, animate)
 
 		for i = 1, total do
 			local item = items[i]
-			local depthFromTop = total - i
+			local depthFromTop = total - i -- 0 for newest (top), 1 for 1st behind, 2 for 2nd behind
 			local z = 20 - depthFromTop
 			item.Wrapper.ZIndex = z
 			item.Card.ZIndex = z
@@ -3384,76 +3385,66 @@ end
 function Window:_renderTab(tab)
 	local active = self._current == tab
 	local color = active and Theme.Text or tab._hover and Theme.Text or Theme.SubText
-	tween(tab._label, 0.22, { TextColor3 = color }, Enum.EasingStyle.Quad)
+	tween(tab._label, 0.25, { TextColor3 = color }, Enum.EasingStyle.Quad)
 	if tab._icon then
-		tween(tab._icon, 0.22, { ImageColor3 = color }, Enum.EasingStyle.Quad)
+		tween(tab._icon, 0.25, { ImageColor3 = color }, Enum.EasingStyle.Quad)
 	end
 end
 
-local function setPageFadeAlpha(page, alpha, duration)
-	if not page or not page.Parent then
-		return nil
+-- Fade the old page out, then slide the new one in from the right. Never both at once.
+local TAB_FADE_OUT = 0.12
+local TAB_FADE_IN = 0.24
+local TAB_SLIDE = 28
+
+local pageFades = setmetatable({}, { __mode = "k" })
+
+-- Real transparency values are captured per transition, so hover, toggle and
+-- dropdown states are never overwritten by stale ones.
+local function pageEntries(page)
+	local entries = pageFades[page]
+	if entries then
+		return entries
 	end
-	local lastAnim = nil
-	for _, desc in ipairs(page:GetDescendants()) do
-		if desc:IsA("GuiObject") then
-			local goal = {}
-			local baseBg = desc:GetAttribute("_TabBaseBg")
-			if baseBg == nil then
-				baseBg = desc.BackgroundTransparency
-				desc:SetAttribute("_TabBaseBg", baseBg)
+	entries = {}
+	local objects = page:GetDescendants()
+	table.insert(objects, page)
+	for _, obj in ipairs(objects) do
+		local props = {}
+		if obj:IsA("GuiObject") then
+			props = { "BackgroundTransparency" }
+			if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+				table.insert(props, "TextTransparency")
+			elseif obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
+				table.insert(props, "ImageTransparency")
+			elseif obj:IsA("ScrollingFrame") then
+				table.insert(props, "ScrollBarImageTransparency")
 			end
-			if baseBg < 1 then
-				goal.BackgroundTransparency = alpha >= 1 and 1 or math.clamp(baseBg + (1 - baseBg) * alpha, 0, 1)
-			end
-
-			if desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
-				local baseTxt = desc:GetAttribute("_TabBaseTxt")
-				if baseTxt == nil then
-					baseTxt = desc.TextTransparency
-					desc:SetAttribute("_TabBaseTxt", baseTxt)
-				end
-				goal.TextTransparency = alpha >= 1 and 1 or math.clamp(baseTxt + (1 - baseTxt) * alpha, 0, 1)
-			end
-
-			if desc:IsA("ImageLabel") or desc:IsA("ImageButton") then
-				local baseImg = desc:GetAttribute("_TabBaseImg")
-				if baseImg == nil then
-					baseImg = desc.ImageTransparency
-					desc:SetAttribute("_TabBaseImg", baseImg)
-				end
-				goal.ImageTransparency = alpha >= 1 and 1 or math.clamp(baseImg + (1 - baseImg) * alpha, 0, 1)
-			end
-
-			if desc:IsA("ScrollingFrame") then
-				local baseBar = desc:GetAttribute("_TabBaseBar")
-				if baseBar == nil then
-					baseBar = desc.ScrollBarImageTransparency
-					desc:SetAttribute("_TabBaseBar", baseBar)
-				end
-				goal.ScrollBarImageTransparency = alpha >= 1 and 1 or math.clamp(baseBar + (1 - baseBar) * alpha, 0, 1)
-			end
-
-			if next(goal) ~= nil then
-				local tw = tween(desc, duration, goal, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-				if tw then
-					lastAnim = tw
-				end
-			end
-		elseif desc:IsA("UIStroke") then
-			local baseStroke = desc:GetAttribute("_TabBaseStroke")
-			if baseStroke == nil then
-				baseStroke = desc.Transparency
-				desc:SetAttribute("_TabBaseStroke", baseStroke)
-			end
-			local goalStroke = alpha >= 1 and 1 or math.clamp(baseStroke + (1 - baseStroke) * alpha, 0, 1)
-			local tw = tween(desc, duration, { Transparency = goalStroke }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-			if tw then
-				lastAnim = tw
+		elseif obj:IsA("UIStroke") then
+			props = { "Transparency" }
+		end
+		for _, prop in ipairs(props) do
+			if obj[prop] < 1 then
+				table.insert(entries, { obj, prop, obj[prop] })
 			end
 		end
 	end
-	return lastAnim
+	pageFades[page] = entries
+	return entries
+end
+
+local function fadeEmptyState(window, show, duration)
+	local overlay = window._emptyOverlay
+	local icon = overlay and overlay:FindFirstChild("EmptyIcon")
+	local text = overlay and overlay:FindFirstChild("EmptyText")
+	if not icon or not text then
+		return
+	end
+	if show then
+		icon.ImageTransparency = 1
+		text.TextTransparency = 1
+	end
+	tween(icon, duration, { ImageTransparency = show and 0.25 or 1 }, Enum.EasingStyle.Quad)
+	tween(text, duration, { TextTransparency = show and 0.15 or 1 }, Enum.EasingStyle.Quad)
 end
 
 function Window:SelectTab(target, instant)
@@ -3472,15 +3463,8 @@ function Window:SelectTab(target, instant)
 	end
 
 	local previous = self._current
-	if previous then
-		previous:RestoreSearchState()
-	end
-	tab:RestoreSearchState()
 	self._current = tab
-
-	if self._topSearchBox and self._topSearchBox.Text ~= "" then
-		self._topSearchBox.Text = ""
-	end
+	self:_hideTooltip()
 
 	local highlight = self._highlight
 	local accentBar = self._accentBar
@@ -3494,82 +3478,129 @@ function Window:SelectTab(target, instant)
 			accentBar.Size = UDim2.fromOffset(3, 14)
 		end
 	else
-		-- Slightly reduced bounce so the pill glides smoothly with minimal overshoot
 		self._pillAnimGen = (self._pillAnimGen or 0) + 1
-		local pGen = self._pillAnimGen
-		local dist = math.abs(tab._offsetY - previous._offsetY)
-		local stretchH = math.min(TAB_HEIGHT + dist * 0.14, TAB_HEIGHT + 9)
+		local pillGen = self._pillAnimGen
+		local distance = math.abs(tab._offsetY - previous._offsetY)
+		local stretch = math.min(TAB_HEIGHT + distance * 0.14, TAB_HEIGHT + 9)
 
-		tween(highlight, 0.14, { Size = UDim2.new(1, -TAB_PADDING * 2, 0, stretchH) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		tween(highlight, 0.3, { Position = highlightPosition }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		tween(highlight, 0.14, { Size = UDim2.new(1, -TAB_PADDING * 2, 0, stretch) }, Enum.EasingStyle.Quad)
+		tween(highlight, 0.3, { Position = highlightPosition })
 		if accentBar then
-			tween(accentBar, 0.14, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			tween(accentBar, 0.14, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Quad)
 		end
-
 		task.delay(0.14, function()
-			if self._pillAnimGen ~= pGen then
+			if self._pillAnimGen ~= pillGen then
 				return
 			end
-			tween(highlight, 0.22, { Size = UDim2.new(1, -TAB_PADDING * 2, 0, TAB_HEIGHT) }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+			tween(highlight, 0.22, { Size = UDim2.new(1, -TAB_PADDING * 2, 0, TAB_HEIGHT) }, Enum.EasingStyle.Sine)
 			if accentBar then
-				tween(accentBar, 0.22, { Size = UDim2.fromOffset(3, 14) }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+				tween(accentBar, 0.22, { Size = UDim2.fromOffset(3, 14) }, Enum.EasingStyle.Sine)
 			end
 		end)
 	end
 
 	for _, other in ipairs(self._tabs) do
 		self:_renderTab(other)
-		if other ~= tab and other ~= previous then
-			other._page.Visible = false
-		end
 	end
 
-	local page = tab._page
 	self._tabSwitchGen = (self._tabSwitchGen or 0) + 1
-	local switchToken = self._tabSwitchGen
+	local gen = self._tabSwitchGen
+	local shown = self._shownTab
+	local searchText = self._topSearchBox and self._topSearchBox.Text or ""
 
-	if instant or not previous then
-		page.Position = UDim2.new(0, 0, 0, 0)
-		page.Visible = true
+	-- Runs while no page is on screen
+	local function showNewPage()
+		if self._tabSwitchGen ~= gen then
+			return
+		end
+		if shown then
+			shown._page.Visible = false
+			shown._page.Position = UDim2.fromOffset(0, 0)
+			for _, entry in ipairs(pageFades[shown._page] or {}) do
+				entry[1][entry[2]] = entry[3]
+			end
+			pageFades[shown._page] = nil
+		end
+
+		if searchText ~= "" and self._topSearchBox.Text == searchText then
+			self._topSearchBox.Text = ""
+		end
 		if previous then
-			previous._page.Visible = false
+			previous:RestoreSearchState()
 		end
-	else
-		-- Smooth left/right fade + slide transition
-		local dir = tab._index > previous._index and 1 or -1
-		local slideOffset = dir * 26
-		local transDur = 0.28
+		tab:RestoreSearchState()
 
-		page.Position = UDim2.fromOffset(slideOffset, 0)
+		local page = tab._page
+		self._shownTab = tab
+
+		if instant or not shown then
+			page.Position = UDim2.fromOffset(0, 0)
+			page.Visible = true
+			tab:_refreshEmptyState()
+			tab._updateCanvas()
+			return
+		end
+
+		local entries = pageEntries(page)
+		for _, entry in ipairs(entries) do
+			entry[1][entry[2]] = 1
+		end
+		page.Position = UDim2.fromOffset(TAB_SLIDE, 0)
 		page.Visible = true
-		setPageFadeAlpha(page, 1, 0)
-		tween(page, transDur, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-		setPageFadeAlpha(page, 0, transDur)
+		tab:_refreshEmptyState()
+		tab._updateCanvas()
 
-		local oldPage = previous._page
-		tween(oldPage, transDur * 0.85, { Position = UDim2.fromOffset(-slideOffset * 0.75, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-		local exitFade = setPageFadeAlpha(oldPage, 1, transDur * 0.85)
-		if exitFade then
-			exitFade.Completed:Connect(function()
-				if self._tabSwitchGen == switchToken and self._current ~= previous then
-					oldPage.Visible = false
-					oldPage.Position = UDim2.fromOffset(0, 0)
-					setPageFadeAlpha(oldPage, 0, 0)
-				end
-			end)
-		else
-			task.delay(transDur, function()
-				if self._tabSwitchGen == switchToken and self._current ~= previous then
-					oldPage.Visible = false
-					oldPage.Position = UDim2.fromOffset(0, 0)
-					setPageFadeAlpha(oldPage, 0, 0)
-				end
-			end)
+		tween(page, TAB_FADE_IN, { Position = UDim2.fromOffset(0, 0) })
+		for _, entry in ipairs(entries) do
+			tween(entry[1], TAB_FADE_IN, { [entry[2]] = entry[3] }, Enum.EasingStyle.Quad)
 		end
+		fadeEmptyState(self, true, TAB_FADE_IN)
+
+		task.delay(TAB_FADE_IN + 0.02, function()
+			if self._tabSwitchGen == gen then
+				pageFades[page] = nil
+				self._switching = false
+			end
+		end)
 	end
 
-	tab:_refreshEmptyState()
-	tab._updateCanvas()
+	if instant or not shown then
+		showNewPage()
+		return
+	end
+	self._switching = true
+
+	for _, entry in ipairs(pageEntries(shown._page)) do
+		tween(entry[1], TAB_FADE_OUT, { [entry[2]] = 1 }, Enum.EasingStyle.Quad)
+	end
+	fadeEmptyState(self, false, TAB_FADE_OUT)
+	task.delay(TAB_FADE_OUT + 0.02, showNewPage)
+end
+
+-- Ends a transition at once, so a window fade never records half-faded values.
+function Window:_finishTabSwitch()
+	if not self._switching then
+		return
+	end
+	self._switching = false
+	self._tabSwitchGen += 1
+	for _, tab in ipairs(self._tabs) do
+		local page = tab._page
+		for _, entry in ipairs(pageFades[page] or {}) do
+			tween(entry[1], 0, { [entry[2]] = entry[3] })
+			entry[1][entry[2]] = entry[3]
+		end
+		pageFades[page] = nil
+		page.Position = UDim2.fromOffset(0, 0)
+		page.Visible = tab == self._current
+	end
+	local overlay = self._emptyOverlay
+	overlay.EmptyIcon.ImageTransparency = 0.25
+	overlay.EmptyText.TextTransparency = 0.15
+	self._shownTab = self._current
+	if self._current then
+		self._current:RestoreSearchState()
+	end
 end
 
 function Window:_syncSidebarArrow(open, instant)
@@ -3636,6 +3667,7 @@ function Window:SetVisible(visible)
 	if self._visible == visible then
 		return
 	end
+	self:_finishTabSwitch()
 	self._visible = visible
 	self._visGen = (self._visGen or 0) + 1
 	local gen = self._visGen
@@ -3871,7 +3903,7 @@ function Library:CreateWindow(config)
 	local guiParent = getSafeGuiParent(config.Parent)
 
 	local gui = create("ScreenGui", {
-		Name = "SoraLibrary",
+		Name = "SolUI",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
@@ -3996,7 +4028,7 @@ function Library:CreateWindow(config)
 		Parent = main,
 	}, { topDivider })
 
-	local mainTitleStr = tostring(config.Title or "Sora UI")
+	local mainTitleStr = tostring(config.Title or "Sol UI")
 	local subTitleStr = config.SubTitle or config.Subtitle
 	local hasSubTitle = subTitleStr ~= nil and tostring(subTitleStr) ~= ""
 
@@ -4564,7 +4596,6 @@ function Library:CreateWindow(config)
 		_highlight = highlight,
 		_accentBar = accentBar,
 		_pillAnimGen = 0,
-		_tabSwitchGen = 0,
 		_tooltipFrame = tooltipFrame,
 		_tooltipLabel = tooltipLabel,
 		_tooltipScale = tooltipScale,
